@@ -1,0 +1,15 @@
+existingConfigSecret: proxmox-csi-plugin
+existingConfigSecretKey: config.yaml
+
+storageClass:
+  - name: proxmox-lvm
+    storage: local-lvm
+    reclaimPolicy: Delete
+    volumeBindingMode: WaitForFirstConsumer
+    fstype: ext4
+    cache: none
+    ssd: true
+    mountOptions:
+      - discard
+    annotations:
+      storageclass.kubernetes.io/is-default-class: "true"

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      ref: repo
+    - repoURL: oci://ghcr.io/external-secrets/charts/external-secrets
+      targetRevision: 3.0.0
+      helm:
+        valueFiles:
+          - $repo/apps/external-secrets/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-secrets
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

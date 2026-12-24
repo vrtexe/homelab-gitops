@@ -1,0 +1,74 @@
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClass: proxmox-lvm
+
+initPreScript: |
+  CSS_DIR="/data/gitea/public/assets/css"
+  mkdir -p "$CSS_DIR"
+  if [ ! -f "$CSS_DIR/theme-forgejo-github-dark.css" ]; then
+    mkdir -p /tmp/theme-whereareiam
+    curl -fsSL https://github.com/whereareiam/forgejo-github-theme/releases/download/1.9.0/theme-github-base.tar.gz | tar -xzf - -C /tmp/theme-whereareiam
+    for f in /tmp/theme-whereareiam/theme-github-*.css; do
+      base="$(basename "$f")"
+      cp "$f" "$CSS_DIR/theme-forgejo-${base#theme-}"
+    done
+    rm -rf /tmp/theme-whereareiam
+  fi
+  if [ ! -f "$CSS_DIR/theme-gitea-github-dark.css" ]; then
+    mkdir -p /tmp/theme-lutinglt
+    curl -fsSL https://github.com/lutinglt/gitea-github-theme/releases/download/v28.5.0/theme-github-base.tar.gz | tar -xzf - -C /tmp/theme-lutinglt
+    for f in /tmp/theme-lutinglt/dist/theme-github-*.css; do
+      base="$(basename "$f")"
+      cp "$f" "$CSS_DIR/theme-gitea-${base#theme-}"
+    done
+    rm -rf /tmp/theme-lutinglt
+  fi
+  if [ ! -f "$CSS_DIR/theme-catppuccin-mocha-mauve.css" ]; then
+    curl -fsSL https://github.com/catppuccin/gitea/releases/download/v1.0.2/catppuccin-gitea.tar.gz | tar -xzf - -C "$CSS_DIR"
+  fi
+
+gitea:
+  admin:
+    username: forgejo_admin
+    email: admin@home.vrtexe.com
+    existingSecret: forgejo-admin
+  metrics:
+    enabled: false
+  oauth:
+    - name: Keycloak
+      provider: openidConnect
+      existingSecret: forgejo-oidc
+      autoDiscoverUrl: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
+      scopes: "openid email profile"
+  config:
+    APP_NAME: "Homelab Forgejo"
+    database:
+      DB_TYPE: sqlite3
+    server:
+      DOMAIN: git.home.vrtexe.com
+      ROOT_URL: https://git.home.vrtexe.com/
+      SSH_DOMAIN: git.home.vrtexe.com
+    ui:
+      DEFAULT_THEME: forgejo-github-auto
+      THEMES: forgejo-auto,forgejo-light,forgejo-dark,forgejo-github-auto,forgejo-github-dark,forgejo-github-soft-dark,forgejo-github-light,gitea-github-auto,gitea-github-dark,gitea-github-soft-dark,gitea-github-light,catppuccin-mauve-auto,catppuccin-blue-auto,catppuccin-mocha-mauve,catppuccin-mocha-blue,catppuccin-mocha-lavender,catppuccin-macchiato-mauve,catppuccin-frappe-blue,catppuccin-latte-blue
+    service:
+      DISABLE_REGISTRATION: false
+      ALLOW_ONLY_EXTERNAL_REGISTRATION: true
+    oauth2_client:
+      ENABLE_AUTO_REGISTRATION: true
+      ACCOUNT_LINKING: auto
+      USERNAME: email
+      UPDATE_AVATAR: true
+    openid:
+      ENABLE_OPENID_SIGNIN: false
+      ENABLE_OPENID_SIGNUP: false

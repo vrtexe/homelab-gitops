@@ -1,0 +1,44 @@
+container_runtime: containerd
+
+lapi:
+  enabled: true
+  replicas: 1
+  strategy:
+    type: Recreate
+  env:
+    - name: BOUNCER_KEY_envoybouncer
+      valueFrom:
+        secretKeyRef:
+          name: crowdsec-bouncer-key
+          key: apiKey
+  persistentVolume:
+    data:
+      enabled: true
+      storageClassName: local-path
+      size: 1Gi
+    config:
+      enabled: true
+      storageClassName: local-path
+      size: 100Mi
+  resources:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+agent:
+  enabled: true
+  acquisition:
+    - namespace: envoy-gateway-system
+      podName: envoy-eg-*
+      program: envoy
+  env:
+    - name: COLLECTIONS
+      value: "crowdsecurity/http-cve crowdsecurity/base-http-scenarios"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+    limits:
+      memory: 256Mi

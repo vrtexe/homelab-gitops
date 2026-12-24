@@ -1,0 +1,32 @@
+replicaCount: 1
+fullnameOverride: crowdsec-bouncer
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+config:
+  server:
+    grpcPort: 8080
+    httpPort: 8081
+    logLevel: "info"
+    rateLimitRequestsPerSecond: 50.0
+    rateLimitBurst: 100
+  trustedProxies:
+    - 10.244.0.0/16
+    - 10.96.0.0/12
+    - 127.0.0.1/32
+  exemptIPs:
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+  bouncer:
+    enabled: true
+    name: envoy-bouncer
+    lapiURL: http://crowdsec-service.crowdsec.svc:8080
+    tickerInterval: 10s
+    apiKeySecretRef:
+      name: crowdsec-bouncer-key
+      key: apiKey

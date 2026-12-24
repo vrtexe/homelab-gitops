@@ -1,0 +1,241 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-desec
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: traykovski5@gmail.com
+    privateKeySecretRef:
+      name: letsencrypt-desec-account-key
+    solvers:
+      - dns01:
+          webhook:
+            groupName: com.desec.webhook
+            solverName: desec
+            config:
+              secretRef: desec-secret
+              secretNamespace: cert-manager
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-wildcard-tls
+  namespace: envoy-gateway-system
+spec:
+  secretName: home-wildcard-tls
+  issuerRef:
+    name: letsencrypt-desec
+    kind: ClusterIssuer
+  dnsNames:
+    - "*.home.vrtexe.com"
+    - "home.vrtexe.com"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: internal-proxy
+  namespace: envoy-gateway-system
+spec:
+  mergeGateways: true
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyDaemonSet:
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: envoy
+                      securityContext:
+                        capabilities:
+                          add:
+                            - NET_BIND_SERVICE
+                      ports:
+                        - name: http
+                          containerPort: 80
+                          hostPort: 80
+                          protocol: TCP
+                        - name: https
+                          containerPort: 443
+                          hostPort: 443
+                          protocol: TCP
+      envoyService:
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: internal-proxy
+    namespace: envoy-gateway-system
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: internal-gateway
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: "*.home.vrtexe.com"
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-home
+      protocol: HTTPS
+      port: 443
+      hostname: "*.home.vrtexe.com"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: home-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-to-https
+  namespace: envoy-gateway-system
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: http
+  hostnames:
+    - "*.home.vrtexe.com"
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - argocd.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: argo-cd-argocd-server
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - git.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: forgejo-http
+          port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: openbao
+  namespace: openbao
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - vault.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: openbao
+          port: 8200
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxmox-webui
+  namespace: envoy-gateway-system
+spec:
+  ports:
+    - name: https
+      protocol: TCP
+      port: 8006
+      targetPort: 8006
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: proxmox-webui-endpoints
+  namespace: envoy-gateway-system
+  labels:
+    kubernetes.io/service-name: proxmox-webui
+addressType: IPv4
+ports:
+  - name: https
+    appProtocol: https
+    protocol: TCP
+    port: 8006
+endpoints:
+  - addresses:
+      - "192.168.100.2"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: proxmox-webui-tls
+  namespace: envoy-gateway-system
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: proxmox-webui
+  validation:
+    hostname: pve.vertex.net
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: proxmox-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: proxmox-webui
+  namespace: envoy-gateway-system
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - proxmox.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: proxmox-webui
+          port: 8006

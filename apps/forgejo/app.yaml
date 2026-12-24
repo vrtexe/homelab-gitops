@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: forgejo
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      ref: repo
+    - repoURL: oci://code.forgejo.org/forgejo-helm/forgejo
+      targetRevision: 17.3.5
+      helm:
+        valueFiles:
+          - $repo/apps/forgejo/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: forgejo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

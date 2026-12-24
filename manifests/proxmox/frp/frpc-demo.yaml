@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: frp
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frpc-config
+  namespace: frp
+data:
+  frpc.toml: |
+    serverAddr = "92.5.182.161"
+    serverPort = 7000
+
+    auth.method = "token"
+    auth.tokenSource.type = "file"
+    auth.tokenSource.file.path = "/etc/frp/token"
+
+    transport.tls.enable = true
+
+    [[proxies]]
+    name = "demo-public"
+    type = "http"
+    localIP = "demo-app.frp.svc"
+    localPort = 80
+    customDomains = ["demo.cloud.vrtexe.com"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frpc
+  namespace: frp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frpc
+  template:
+    metadata:
+      labels:
+        app: frpc
+    spec:
+      containers:
+        - name: frpc
+          image: ghcr.io/fatedier/frpc:v0.72.1
+          args: ["-c", "/etc/frp/frpc.toml"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/frp/frpc.toml
+              subPath: frpc.toml
+              readOnly: true
+            - name: token
+              mountPath: /etc/frp/token
+              subPath: token
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: frpc-config
+        - name: token
+          secret:
+            secretName: frp-auth
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-html
+  namespace: frp
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Homelab Demo — Proxmox + OCI</title>
+      <style>
+        body { font-family: system-ui, sans-serif; max-width: 640px; margin: 12vh auto; padding: 0 1.5rem; line-height: 1.6; background: #0f172a; color: #e2e8f0; }
+        h1 { color: #38bdf8; }
+        code { background: #1e293b; padding: 0.2rem 0.4rem; border-radius: 4px; color: #7dd3fc; }
+        .card { background: #1e293b; border-radius: 12px; padding: 1.25rem 1.5rem; margin-top: 1.5rem; border: 1px solid #334155; }
+      </style>
+    </head>
+    <body>
+      <h1>Hello from Proxmox K8s!</h1>
+      <p>Served by <code>nginx</code> running on your home Proxmox Talos cluster — zero open home ports, home IP hidden.</p>
+      <div class="card">
+        <strong>Request path:</strong><br>
+        Browser &rarr; <code>deSEC DNS (DNSSEC)</code> &rarr; <code>OCI Envoy Gateway (TLS)</code> &rarr; <code>Anubis</code> &rarr; <code>frp TLS tunnel</code> &rarr; <code>Proxmox nginx</code>
+      </div>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-app
+  namespace: frp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo-app
+  template:
+    metadata:
+      labels:
+        app: demo-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: html
+          configMap:
+            name: demo-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app
+  namespace: frp
+spec:
+  selector:
+    app: demo-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

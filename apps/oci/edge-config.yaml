@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-edge-config
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vrtexe/homelab-gitops.git
+    targetRevision: HEAD
+    path: manifests/oci
+    directory:
+      recurse: true
+  destination:
+    server: https://92.5.182.161:6443
+    namespace: headscale
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-csi-plugin
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      ref: repo
+    - repoURL: oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin
+      targetRevision: 0.5.18
+      helm:
+        valueFiles:
+          - $repo/apps/proxmox-csi/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: csi-proxmox
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,276 @@
+apiVersion: realm.keycloak.crossplane.io/v1alpha2
+kind: Realm
+metadata:
+  name: homelab
+spec:
+  forProvider:
+    realm: homelab
+    enabled: true
+    displayName: Homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: homelab-admins
+spec:
+  forProvider:
+    name: admins
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: user.keycloak.crossplane.io/v1alpha2
+kind: User
+metadata:
+  name: vangel
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    username: traykovski5@gmail.com
+    email: traykovski5@gmail.com
+    firstName: Vangel
+    lastName: Trajkovski
+    emailVerified: true
+    enabled: true
+    initialPassword:
+      temporary: false
+      valueSecretRef:
+        name: keycloak-user-vangel
+        namespace: crossplane-system
+        key: password
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Memberships
+metadata:
+  name: homelab-admins
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    groupIdRef:
+      name: homelab-admins
+    members:
+      - traykovski5@gmail.com
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: headscale
+spec:
+  forProvider:
+    clientId: headscale
+    name: Headscale
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: headscale
+    validRedirectUris:
+      - https://headscale.cloud.vrtexe.com/oidc/callback
+  writeConnectionSecretToRef:
+    name: keycloak-client-headscale
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: argocd
+spec:
+  forProvider:
+    clientId: argocd
+    name: ArgoCD
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: argocd
+    validRedirectUris:
+      - https://argocd.home.vrtexe.com/auth/callback
+      - http://localhost:8085/auth/callback
+  writeConnectionSecretToRef:
+    name: keycloak-client-argocd
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: forgejo
+spec:
+  forProvider:
+    clientId: forgejo
+    name: Forgejo
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: forgejo
+    validRedirectUris:
+      - https://git.home.vrtexe.com/user/oauth2/Keycloak/callback
+  writeConnectionSecretToRef:
+    name: keycloak-client-forgejo
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: openbao
+spec:
+  forProvider:
+    clientId: openbao
+    name: OpenBao
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: openbao
+    validRedirectUris:
+      - https://vault.home.vrtexe.com/ui/vault/auth/oidc/oidc/callback
+      - http://localhost:8250/oidc/callback
+  writeConnectionSecretToRef:
+    name: keycloak-client-openbao
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: argocd-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    fullPath: false
+    addToIdToken: true
+    addToAccessToken: true
+    addToUserinfo: true
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: argocd
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: forgejo-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    fullPath: false
+    addToIdToken: true
+    addToAccessToken: true
+    addToUserinfo: true
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: forgejo
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: openbao-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    fullPath: false
+    addToIdToken: true
+    addToAccessToken: true
+    addToUserinfo: true
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: openbao
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  name: homelab-groups
+spec:
+  forProvider:
+    name: groups
+    description: Exposes Keycloak group memberships as the groups OIDC scope
+    realmIdRef:
+      name: homelab
+    includeInOpenidProviderMetadata: true
+    includeInTokenScope: true
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: argocd-optional-scopes
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: argocd
+    optionalScopes:
+      - groups
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: forgejo-optional-scopes
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: forgejo
+    optionalScopes:
+      - groups
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: openbao-optional-scopes
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: openbao
+    optionalScopes:
+      - groups
+  providerConfigRef:
+    name: default

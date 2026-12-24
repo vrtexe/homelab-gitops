@@ -1,0 +1,54 @@
+sources:
+  - gateway-httproute
+  - crd
+
+domainFilters:
+  - cloud.vrtexe.com
+  - home.vrtexe.com
+
+policy: sync
+txtOwnerId: talos-oci
+
+extraArgs:
+  - --txt-prefix=externaldns-%{record_type}.
+  - --gateway-namespace=envoy-gateway-system
+  - --default-targets=92.5.182.161
+  - --force-default-targets
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+provider:
+  name: webhook
+  webhook:
+    image:
+      repository: ghcr.io/desec-community/external-dns-desec-webhook-rs
+      tag: v0.1.3
+      pullPolicy: IfNotPresent
+    env:
+      - name: DESEC_TOKEN_FILE
+        value: /etc/desec/token
+      - name: DESEC_DOMAIN_FILTER
+        value: cloud.vrtexe.com,home.vrtexe.com
+    extraVolumeMounts:
+      - name: desec-credentials
+        mountPath: /etc/desec
+        readOnly: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 64Mi
+
+extraVolumes:
+  - name: desec-credentials
+    secret:
+      secretName: desec-credentials
+      items:
+        - key: token
+          path: token

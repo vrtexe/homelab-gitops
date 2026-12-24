@@ -1,0 +1,101 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: public-proxy
+  namespace: envoy-gateway-system
+spec:
+  mergeGateways: true
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyDaemonSet:
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: envoy
+                      securityContext:
+                        capabilities:
+                          add:
+                            - NET_BIND_SERVICE
+                      ports:
+                        - name: http
+                          containerPort: 80
+                          hostPort: 80
+                          protocol: TCP
+                        - name: https
+                          containerPort: 443
+                          hostPort: 443
+                          protocol: TCP
+      envoyService:
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: public-proxy
+    namespace: envoy-gateway-system
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public-gateway
+  namespace: envoy-gateway-system
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    external-dns.kubernetes.io/target: "92.5.182.161"
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-headscale
+      protocol: HTTPS
+      port: 443
+      hostname: headscale.cloud.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: headscale-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-auth
+      protocol: HTTPS
+      port: 443
+      hostname: auth.cloud.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: auth-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-demo
+      protocol: HTTPS
+      port: 443
+      hostname: demo.cloud.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: demo-tls
+      allowedRoutes:
+        namespaces:
+          from: All

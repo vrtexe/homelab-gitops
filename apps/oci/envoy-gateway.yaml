@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-envoy-gateway
+  namespace: argocd
+spec:
+  project: default
+  source:
+    path: .
+    repoURL: oci://docker.io/envoyproxy/gateway-helm
+    targetRevision: v1.8.2
+  destination:
+    server: https://92.5.182.161:6443
+    namespace: envoy-gateway-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

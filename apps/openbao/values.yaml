@@ -1,0 +1,136 @@
+global:
+  enabled: true
+  tlsDisable: true
+
+injector:
+  enabled: false
+
+csi:
+  enabled: false
+
+ui:
+  enabled: false
+
+server:
+  updateStrategyType: RollingUpdate
+  affinity: ""
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+  authDelegator:
+    enabled: true
+
+  dataStorage:
+    enabled: true
+    size: 2Gi
+    storageClass: proxmox-lvm
+
+  volumes:
+    - name: unseal-key
+      secret:
+        secretName: openbao-unseal-key
+        defaultMode: 0400
+
+  volumeMounts:
+    - name: unseal-key
+      mountPath: /openbao/unseal
+      readOnly: true
+
+  standalone:
+    enabled: false
+
+  ha:
+    enabled: true
+    replicas: 1
+    apiAddr: "https://vault.home.vrtexe.com"
+    disruptionBudget:
+      enabled: false
+    raft:
+      enabled: true
+      setNodeId: true
+      config: |
+        ui = true
+
+        listener "tcp" {
+          tls_disable = 1
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+
+        storage "raft" {
+          path = "/openbao/data"
+        }
+
+        seal "static" {
+          current_key_id = "homelab-v1"
+          current_key    = "file:///openbao/unseal/current.key"
+        }
+
+        service_registration "kubernetes" {}
+
+        # Declarative self-initialization (executed once on a clean Raft volume).
+        # Ignored automatically when storage is already initialized.
+        initialize "secrets" {
+          request "enable-kv-v2" {
+            operation = "update"
+            path      = "sys/mounts/secret"
+            data = {
+              type = "kv"
+              options = {
+                version = "2"
+              }
+            }
+          }
+        }
+
+        initialize "policies" {
+          request "eso-read" {
+            operation = "update"
+            path      = "sys/policies/acl/eso-read"
+            data = {
+              policy = "path \"secret/data/*\" {\n  capabilities = [\"read\"]\n}\npath \"secret/metadata/*\" {\n  capabilities = [\"read\", \"list\"]\n}\n"
+            }
+          }
+
+          request "homelab-admin" {
+            operation = "update"
+            path      = "sys/policies/acl/homelab-admin"
+            data = {
+              policy = "path \"*\" {\n  capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\", \"sudo\"]\n}\n"
+            }
+          }
+        }
+
+        initialize "auth-kubernetes" {
+          request "enable-k8s-auth" {
+            operation = "update"
+            path      = "sys/auth/kubernetes"
+            data = {
+              type = "kubernetes"
+            }
+          }
+
+          request "configure-k8s-auth" {
+            operation = "update"
+            path      = "auth/kubernetes/config"
+            data = {
+              kubernetes_host = "https://kubernetes.default.svc:443"
+            }
+          }
+
+          request "create-eso-role" {
+            operation = "update"
+            path      = "auth/kubernetes/role/external-secrets"
+            data = {
+              bound_service_account_names      = ["external-secrets"]
+              bound_service_account_namespaces = ["external-secrets"]
+              token_policies                   = ["eso-read"]
+              token_ttl                        = "1h"
+            }
+          }
+        }
