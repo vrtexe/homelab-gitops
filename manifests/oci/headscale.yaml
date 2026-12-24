@@ -76,7 +76,8 @@ data:
       format: text
 
     policy:
-      mode: database
+      mode: file
+      path: /etc/headscale/policy.hujson
 
     dns:
       magic_dns: true
@@ -106,6 +107,16 @@ data:
 
     logtail:
       enabled: false
+
+  policy.hujson: |
+    {
+      // Anything not listed here is denied, including newly enrolled users.
+      "groups": { "group:admins": ["homelab@"] },
+      "tagOwners": { "tag:subnet-router": ["group:admins"] },
+      "acls": [
+        { "action": "accept", "src": ["group:admins"], "dst": ["*:*"] }
+      ]
+    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -143,6 +154,10 @@ spec:
             - name: config
               mountPath: /etc/headscale/config.yaml
               subPath: config.yaml
+              readOnly: true
+            - name: config
+              mountPath: /etc/headscale/policy.hujson
+              subPath: policy.hujson
               readOnly: true
             - name: oidc-secret
               mountPath: /etc/headscale/oidc_client_secret
