@@ -1,0 +1,109 @@
+# First Google login: only sign in people who already have a Keycloak user with
+# the same email. The built-in flow would create an account for anyone.
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Flow
+metadata:
+  name: existing-users-only
+spec:
+  forProvider:
+    alias: existing-users-only
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Execution
+metadata:
+  name: existing-users-only-detect
+spec:
+  forProvider:
+    authenticator: idp-detect-existing-broker-user
+    parentFlowAliasRef:
+      name: existing-users-only
+    priority: 10
+    requirement: REQUIRED
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Execution
+metadata:
+  name: existing-users-only-link
+spec:
+  forProvider:
+    authenticator: idp-auto-link
+    parentFlowAliasRef:
+      name: existing-users-only
+    priority: 20
+    requirement: REQUIRED
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Bindings
+metadata:
+  name: homelab
+spec:
+  forProvider:
+    firstBrokerLoginFlow: existing-users-only
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Flow
+metadata:
+  name: master-existing-users-only
+spec:
+  forProvider:
+    alias: existing-users-only
+    realmId: master
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Execution
+metadata:
+  name: master-existing-users-only-detect
+spec:
+  forProvider:
+    authenticator: idp-detect-existing-broker-user
+    parentFlowAliasRef:
+      name: master-existing-users-only
+    priority: 10
+    requirement: REQUIRED
+    realmId: master
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Execution
+metadata:
+  name: master-existing-users-only-link
+spec:
+  forProvider:
+    authenticator: idp-auto-link
+    parentFlowAliasRef:
+      name: master-existing-users-only
+    priority: 20
+    requirement: REQUIRED
+    realmId: master
+  providerConfigRef:
+    name: default
+---
+apiVersion: authenticationflow.keycloak.crossplane.io/v1alpha1
+kind: Bindings
+metadata:
+  name: master
+spec:
+  forProvider:
+    firstBrokerLoginFlow: existing-users-only
+    realmId: master
+  providerConfigRef:
+    name: default
