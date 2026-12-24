@@ -7,6 +7,14 @@ spec:
     realm: homelab
     enabled: true
     displayName: Homelab
+    passwordPolicy: length(12) and notUsername and notEmail and passwordHistory(3)
+    securityDefenses:
+      bruteForceDetection:
+        permanentLockout: false
+        maxLoginFailures: 10
+        waitIncrementSeconds: 60
+        maxFailureWaitSeconds: 900
+        failureResetTimeSeconds: 43200
   providerConfigRef:
     name: default
 ---
