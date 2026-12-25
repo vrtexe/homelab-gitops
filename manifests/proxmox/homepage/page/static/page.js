@@ -2,7 +2,9 @@
 const $ = (s, e = document) => e.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const MINUTE = 60e3, HOUR = 60 * MINUTE, OLD = 3 * MINUTE;
-const NODES = { 'vm-control-plane-1': 'control plane', 'vm-node-1': 'worker' };
+/* The servers in the order of the page. An unknown one comes last with its own name */
+const NODES = { 'vm-control-plane-1': 'control plane', 'vm-node-1': 'worker', oracle: 'Oracle' };
+const order = n => (Object.keys(NODES).indexOf(n.name) + 1) || 99;
 let config = { apps: [], backups: {} }, data = null, loaded = 0, tab = 'All';
 
 /* ---- time: ages are counted on the clock of the server ---- */
@@ -57,7 +59,7 @@ const BLOCKS = {
   },
   servers() {
     if (!data.servers?.length) return;
-    return `<div class="nodes">${data.servers.map(n => {
+    return `<div class="nodes">${data.servers.sort((a, b) => order(a) - order(b)).map(n => {
       const name = esc(NODES[n.name] || n.name), last = n.memory.at(-1), cpu = n.cpu.at(-1);
       if (!last || data.time - last[0] > 12 * MINUTE) return `<div class="node"><h3>${name}</h3><p class="empty">No figures${last ? ` since ${clockTime(last[0])}` : ''}.</p></div>`;
       return `<div class="node"><h3>${name}</h3><p class="figures"><span><b class="big">${percent(last[1])}</b><i class="key"></i>Memory</span><span><b class="big">${cpu ? percent(cpu[1]) : '–'}</b><i class="key cpu"></i>CPU</span></p><svg class="curve" viewBox="0 0 200 100" preserveAspectRatio="none" role="img" aria-label="Memory and CPU in the last 6 hours"><path class="grid" d="M0 .5H200M0 50H200M0 99.500H200"/>${curve(n.memory, 'mem')}${curve(n.cpu, 'cpu')}</svg></div>`;

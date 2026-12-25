@@ -39,20 +39,21 @@ const values = (rows, name) => rows.map(x => ({ name: name(x.metric), value: Num
 async function servers(r) {
   const answers = await Promise.all([
     curves(r, 'node_memory_working_set_bytes / on(node) machine_memory_bytes'),
-    // Both nodes have two cores
-    curves(r, 'rate(node_cpu_usage_seconds_total[5m]) / 2'),
+    // The current number of cores for the whole curve, because it was not collected from the start
+    curves(r, 'rate(node_cpu_usage_seconds_total[5m]) / on(node) machine_cpu_cores @ end()'),
   ]);
   const memory = answers[0], cpu = answers[1];
   return Object.keys(memory).sort().map(n => ({ name: n, memory: memory[n], cpu: cpu[n] || [] }));
 }
-async function memory(r) { return values(await query(r, 'sort_desc(topk(5, sum by (container) (container_memory_working_set_bytes{container!=""})))'), m => m.container); }
-async function volumes(r) { return values(await query(r, 'sort_desc(1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)'), m => m.persistentvolumeclaim); }
-async function disks(r) { return values(await query(r, 'sort_desc(container_fs_usage_bytes / container_fs_limit_bytes)'), m => m.node); }
+// From here on only the home cluster: series of other clusters have the label "cluster"
+async function memory(r) { return values(await query(r, 'sort_desc(topk(5, sum by (container) (container_memory_working_set_bytes{cluster="",container!=""})))'), m => m.container); }
+async function volumes(r) { return values(await query(r, 'sort_desc(1 - kubelet_volume_stats_available_bytes{cluster=""} / kubelet_volume_stats_capacity_bytes)'), m => m.persistentvolumeclaim); }
+async function disks(r) { return values(await query(r, 'sort_desc(container_fs_usage_bytes{cluster=""} / container_fs_limit_bytes)'), m => m.node); }
 // Without current figures an empty answer would look like "no restarts"
 async function restarts(r) {
   const answers = await Promise.all([
-    query(r, 'count(container_start_time_seconds)'),
-    query(r, 'sort_desc(sum by (namespace) (changes_prometheus(container_start_time_seconds[24h])) > 0)'),
+    query(r, 'count(container_start_time_seconds{cluster=""})'),
+    query(r, 'sort_desc(sum by (namespace) (changes_prometheus(container_start_time_seconds{cluster=""}[24h])) > 0)'),
   ]);
   return answers[0].length ? values(answers[1], m => m.namespace) : [null];
 }
