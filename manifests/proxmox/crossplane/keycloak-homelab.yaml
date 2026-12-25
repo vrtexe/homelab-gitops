@@ -384,3 +384,49 @@ spec:
       - name: realm-admin
   providerConfigRef:
     name: default
+---
+# Admin console login for the master realm. No password: Google login only.
+apiVersion: user.keycloak.crossplane.io/v1alpha2
+kind: User
+metadata:
+  name: master-vangel
+spec:
+  forProvider:
+    realmId: master
+    username: vangel
+    email: traykovski5@gmail.com
+    firstName: Vangel
+    lastName: Trajkovski
+    emailVerified: true
+    enabled: true
+  providerConfigRef:
+    name: default
+---
+# Built-in role, observe only
+apiVersion: role.keycloak.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  name: master-admin
+spec:
+  managementPolicies: ["Observe"]
+  forProvider:
+    realmId: master
+    name: admin
+  providerConfigRef:
+    name: default
+---
+apiVersion: user.keycloak.crossplane.io/v1alpha1
+kind: Roles
+metadata:
+  name: master-vangel
+spec:
+  forProvider:
+    realmId: master
+    userIdRef:
+      name: master-vangel
+    roleIdsRefs:
+      - name: master-admin
+    # Keep the default roles Keycloak gives every user
+    exhaustive: false
+  providerConfigRef:
+    name: default
