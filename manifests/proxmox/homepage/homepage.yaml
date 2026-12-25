@@ -107,7 +107,8 @@ data:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_keycloak/health/badge.shields
         - Headscale:
-            description: VPN server, no page
+            href: https://vpn.home.vrtexe.com/admin/
+            description: VPN devices, in Headplane
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_headscale/health/badge.shields
