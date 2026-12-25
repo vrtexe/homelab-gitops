@@ -19,6 +19,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: csi-proxmox
   syncPolicy:
+    # No prune: removing a file must not delete data, logins or storage
+    automated:
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

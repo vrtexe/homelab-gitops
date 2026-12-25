@@ -15,6 +15,9 @@ spec:
     server: https://92.5.182.161:6443
     namespace: cnpg-system
   syncPolicy:
+    # No prune: removing a file must not delete data, logins or storage
+    automated:
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
