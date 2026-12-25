@@ -1,0 +1,441 @@
+# Without a secretKey the whole Secret is pushed in one update; its type must equal the live type on OCI.
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-keycloak
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: keycloak
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-postgres
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: postgres
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-headscale
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: headscale
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-external-dns
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: external-dns
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-frp
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: frp
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-crowdsec
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: crowdsec
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-envoy-gateway-system
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: envoy-gateway-system
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-keycloak-admin
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-keycloak-admin
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: username
+      remoteRef:
+        key: keycloak/admin
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: keycloak/admin
+        property: password
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-keycloak-admin
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-keycloak
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-keycloak-admin
+  data:
+    - match:
+        remoteRef:
+          remoteKey: keycloak-admin
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-keycloak-db
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-keycloak-db
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      type: kubernetes.io/basic-auth
+  data:
+    - secretKey: username
+      remoteRef:
+        key: oci-edge/keycloak-db
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: oci-edge/keycloak-db
+        property: password
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-keycloak-db
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-keycloak
+      kind: ClusterSecretStore
+    - name: oci-postgres
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-keycloak-db
+  data:
+    - match:
+        remoteRef:
+          remoteKey: keycloak-db-creds
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-headscale-oidc
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-headscale-oidc
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: clientSecret
+      remoteRef:
+        key: keycloak/clients/headscale
+        property: client_secret
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-headscale-oidc
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-headscale
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-headscale-oidc
+  data:
+    - match:
+        remoteRef:
+          remoteKey: headscale-oidc
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-desec
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-desec
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: token
+      remoteRef:
+        key: oci-edge/desec
+        property: token
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-desec
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-external-dns
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-desec
+  data:
+    - match:
+        remoteRef:
+          remoteKey: desec-credentials
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-frp-auth
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-frp-auth
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: token
+      remoteRef:
+        key: frp/auth
+        property: token
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-frp-auth
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-frp
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-frp-auth
+  data:
+    - match:
+        remoteRef:
+          remoteKey: frp-auth
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-anubis
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-anubis
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: ed25519_private_key_hex
+      remoteRef:
+        key: oci-edge/anubis
+        property: ed25519_private_key_hex
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-anubis
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-frp
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-anubis
+  data:
+    - match:
+        remoteRef:
+          remoteKey: anubis-key
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-crowdsec-bouncer
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: oci-crowdsec-bouncer
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: apiKey
+      remoteRef:
+        key: oci-edge/crowdsec-bouncer
+        property: apiKey
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-crowdsec-bouncer
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-crowdsec
+      kind: ClusterSecretStore
+    - name: oci-envoy-gateway-system
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-crowdsec-bouncer
+  data:
+    - match:
+        remoteRef:
+          remoteKey: crowdsec-bouncer-key
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
