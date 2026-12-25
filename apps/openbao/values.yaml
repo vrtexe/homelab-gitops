@@ -89,19 +89,12 @@ server:
         }
 
         initialize "policies" {
-          request "eso-read" {
+          # The openbao-config job writes all other policies and roles
+          request "openbao-config" {
             operation = "update"
-            path      = "sys/policies/acl/eso-read"
+            path      = "sys/policies/acl/openbao-config"
             data = {
-              policy = "path \"secret/data/*\" {\n  capabilities = [\"read\"]\n}\npath \"secret/metadata/*\" {\n  capabilities = [\"read\", \"list\"]\n}\n"
-            }
-          }
-
-          request "snapshot" {
-            operation = "update"
-            path      = "sys/policies/acl/snapshot"
-            data = {
-              policy = "path \"sys/storage/raft/snapshot\" {\n  capabilities = [\"read\"]\n}\n"
+              policy = "path \"sys/auth\" { capabilities = [\"read\"] }\npath \"sys/auth/oidc\" { capabilities = [\"create\", \"update\", \"sudo\"] }\npath \"sys/policies/acl/*\" { capabilities = [\"create\", \"read\", \"update\"] }\npath \"auth/kubernetes/role/*\" { capabilities = [\"create\", \"read\", \"update\"] }\npath \"auth/oidc/config\" { capabilities = [\"create\", \"read\", \"update\"] }\npath \"auth/oidc/role/*\" { capabilities = [\"create\", \"read\", \"update\"] }\npath \"secret/data/keycloak/clients/openbao\" { capabilities = [\"read\"] }\n"
             }
           }
 
@@ -111,14 +104,6 @@ server:
             path      = "sys/policies/acl/restore"
             data = {
               policy = "path \"sys/storage/raft/snapshot-force\" {\n  capabilities = [\"update\"]\n}\n"
-            }
-          }
-
-          request "homelab-admin" {
-            operation = "update"
-            path      = "sys/policies/acl/homelab-admin"
-            data = {
-              policy = "path \"*\" {\n  capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\", \"sudo\"]\n}\n"
             }
           }
         }
@@ -140,24 +125,13 @@ server:
             }
           }
 
-          request "create-eso-role" {
+          request "create-config-role" {
             operation = "update"
-            path      = "auth/kubernetes/role/external-secrets"
+            path      = "auth/kubernetes/role/openbao-config"
             data = {
-              bound_service_account_names      = ["external-secrets"]
-              bound_service_account_namespaces = ["external-secrets"]
-              token_policies                   = ["eso-read"]
-              token_ttl                        = "1h"
-            }
-          }
-
-          request "create-snapshot-role" {
-            operation = "update"
-            path      = "auth/kubernetes/role/snapshot"
-            data = {
-              bound_service_account_names      = ["openbao-snapshot"]
+              bound_service_account_names      = ["openbao-config"]
               bound_service_account_namespaces = ["openbao"]
-              token_policies                   = ["snapshot"]
+              token_policies                   = ["openbao-config"]
               token_ttl                        = "10m"
             }
           }

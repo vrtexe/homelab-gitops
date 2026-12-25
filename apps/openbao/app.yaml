@@ -15,6 +15,9 @@ spec:
       helm:
         valueFiles:
           - $repo/apps/openbao/values.yaml
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      path: manifests/proxmox/openbao
   destination:
     server: https://kubernetes.default.svc
     namespace: openbao
