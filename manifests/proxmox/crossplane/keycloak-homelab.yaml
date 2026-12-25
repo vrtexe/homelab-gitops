@@ -3,6 +3,8 @@ kind: Realm
 metadata:
   name: homelab
 spec:
+  # If the object or its definition is ever deleted, the logins survive
+  deletionPolicy: Orphan
   forProvider:
     realm: homelab
     enabled: true
