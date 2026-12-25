@@ -41,6 +41,12 @@ spec:
       labels:
         app: frpc
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: frpc
           image: ghcr.io/fatedier/frpc:v0.72.1
@@ -54,6 +60,11 @@ spec:
               mountPath: /etc/frp/token
               subPath: token
               readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           resources:
             requests:
               cpu: 10m
