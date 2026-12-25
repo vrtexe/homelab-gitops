@@ -70,6 +70,9 @@ spec:
                 secretKeyRef:
                   name: vaultwarden-oidc
                   key: client_secret
+            # A new Keycloak user gets no vault; existing accounts keep logging in
+            - name: SSO_SIGNUPS_ALLOWED
+              value: "false"
             # Never link a Keycloak user to an existing account because the address matches
             - name: SSO_SIGNUPS_MATCH_EMAIL
               value: "false"
