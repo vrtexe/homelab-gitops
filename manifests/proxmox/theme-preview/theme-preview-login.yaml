@@ -1,0 +1,32 @@
+# Only the login: the page itself was applied by hand and is not in Git
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: theme-preview-oidc
+  namespace: theme-preview
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: theme-preview-oidc
+  namespace: theme-preview
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: theme-preview-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: theme-preview-oidc

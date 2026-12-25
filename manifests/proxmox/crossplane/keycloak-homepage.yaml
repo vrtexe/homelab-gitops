@@ -1,0 +1,23 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: homepage
+spec:
+  forProvider:
+    clientId: homepage
+    name: Homepage
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    # The gateway needs only the login, so its tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/homepage/homepage-login.yaml
+    clientSecretSecretRef:
+      name: homepage-oidc
+      namespace: homepage
+      key: client-secret
+    validRedirectUris:
+      - https://start.home.vrtexe.com/oauth2/callback
+  providerConfigRef:
+    name: default

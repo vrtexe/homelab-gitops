@@ -1,0 +1,31 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: homepage-oidc
+  namespace: homepage
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: homepage-oidc
+  namespace: homepage
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: homepage-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: homepage-oidc
