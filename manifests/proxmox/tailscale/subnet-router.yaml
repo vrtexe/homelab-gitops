@@ -71,8 +71,10 @@ spec:
               value: "true"
             - name: TS_DEBUG_FIREWALL_MODE
               value: "nftables"
+            # Proxmox host, Kubernetes API, control plane, worker. A route for the whole network would
+            # send a device at home through the tunnel for its own local traffic.
             - name: TS_ROUTES
-              value: "192.168.100.0/24"
+              value: "192.168.100.2/32,192.168.100.20/32,192.168.100.21/32,192.168.100.30/32"
             - name: TS_EXTRA_ARGS
               value: "--login-server=https://headscale.cloud.vrtexe.com --hostname=proxmox-k8s --accept-dns=false"
             - name: TS_AUTHKEY
