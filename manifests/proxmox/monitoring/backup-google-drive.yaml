@@ -129,7 +129,7 @@ data:
 
       copy openbao newest openbao '*'
       copy forgejo newest forgejo 'files.tar.gz*'
-      copy headscale newest headscale db.sqlite
+      copy headscale newest headscale 'db.sqlite*'
       copy keycloak postgres cnpg/pg-shared
       copy vaultwarden newest vaultwarden db.sqlite3.gz.age
 
