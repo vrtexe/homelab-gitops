@@ -1,0 +1,26 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: headplane
+spec:
+  forProvider:
+    clientId: headplane
+    name: Headplane
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Only the login is needed, so the tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/headplane/headplane.yaml
+    clientSecretSecretRef:
+      name: headplane-oidc
+      namespace: headplane
+      key: client-secret
+    validRedirectUris:
+      # The gateway, then Headplane itself
+      - https://vpn.home.vrtexe.com/oauth2/callback
+      - https://vpn.home.vrtexe.com/admin/oidc/callback
+  providerConfigRef:
+    name: default

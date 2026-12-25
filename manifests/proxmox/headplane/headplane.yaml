@@ -1,0 +1,331 @@
+# A page for the VPN server. The VPN does not need it, and the access rules stay in manifests/oci/headscale.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: headplane
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: headplane
+  namespace: headplane
+spec:
+  # Headplane accepts a cookie secret of exactly 32 characters
+  length: 32
+  digits: 8
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: headplane-oidc
+  namespace: headplane
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: headplane-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: headplane
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: headplane-cookie
+  namespace: headplane
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: headplane-cookie
+    creationPolicy: Owner
+    template:
+      data:
+        cookie-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: headplane
+---
+# Full control of the VPN. Expires after a year; Headplane reads a new one only when it starts
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: headplane-headscale
+  namespace: headplane
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: headplane-headscale
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: api-key
+      remoteRef:
+        key: headscale/headplane
+        property: api_key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headplane
+  namespace: headplane
+spec:
+  replicas: 1
+  # Two copies would have two databases, and a session exists in only one
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: headplane
+  template:
+    metadata:
+      labels:
+        app: headplane
+    spec:
+      automountServiceAccountToken: false
+      # Headplane reads every HEADPLANE_ variable as a setting, and Kubernetes would add some for the Service
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: headplane
+          image: ghcr.io/tale/headplane:0.8.3
+          env:
+            - name: HEADPLANE_SERVER__BASE_URL
+              value: https://vpn.home.vrtexe.com
+            - name: HEADPLANE_SERVER__COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: headplane-cookie
+                  key: cookie-secret
+            - name: HEADPLANE_HEADSCALE__URL
+              value: https://headscale.cloud.vrtexe.com
+            - name: HEADPLANE_HEADSCALE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: headplane-headscale
+                  key: api-key
+            - name: HEADPLANE_OIDC__ISSUER
+              value: https://auth.cloud.vrtexe.com/realms/homelab
+            - name: HEADPLANE_OIDC__CLIENT_ID
+              value: headplane
+            - name: HEADPLANE_OIDC__CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: headplane-oidc
+                  key: client-secret
+            - name: HEADPLANE_OIDC__USE_PKCE
+              value: "true"
+            # Only for the health check of Docker, and /tmp is read-only
+            - name: HEADPLANE_LISTEN_FILE
+              value: ""
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          # Not /admin/healthz: it fails when Headscale is down, and the page can say so itself
+          readinessProbe:
+            tcpSocket:
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/headplane
+      volumes:
+        # Sessions and roles. The first login after a restart becomes the owner, and the gateway lets only one person in
+        - name: data
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headplane
+  namespace: headplane
+spec:
+  selector:
+    app: headplane
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: headplane
+  namespace: headplane
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - vpn.home.vrtexe.com
+  rules:
+    # Headplane answers only below /admin
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /admin/
+            statusCode: 302
+    - backendRefs:
+        - name: headplane
+          port: 80
+---
+# Without a login, for Gatus: it says only whether Headplane reaches Headscale
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: headplane-health
+  namespace: headplane
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - vpn.home.vrtexe.com
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /admin/healthz
+      backendRefs:
+        - name: headplane
+          port: 80
+---
+# Headplane makes the first user the owner, and lets a user without a role change devices.
+# So nobody else gets as far as Headplane.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: headplane-login
+  namespace: headplane
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: headplane
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: headplane
+    clientSecret:
+      name: headplane-oidc
+    redirectURL: https://vpn.home.vrtexe.com/oauth2/callback
+    logoutPath: /oauth2/logout
+    cookieNames:
+      idToken: headplane-id-token
+    # Background requests of an open page get 401 instead of a login page they cannot show
+    denyRedirect:
+      headers:
+        - name: Sec-Fetch-Mode
+          value: cors
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://auth.cloud.vrtexe.com/realms/homelab
+        audiences:
+          - headplane
+        remoteJWKS:
+          uri: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/certs
+        extractFrom:
+          cookies:
+            - headplane-id-token
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: owner
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: preferred_username
+                values:
+                  - vangel
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: headplane
+  namespace: headplane
+spec:
+  endpointSelector:
+    matchLabels:
+      app: headplane
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Headscale and Keycloak, both on the Oracle cluster
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
