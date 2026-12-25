@@ -159,6 +159,22 @@ data:
         alerts:
           - type: ntfy
             description: "Figures are missing for 15 minutes, or VictoriaMetrics does not answer. A number below 10 without a node means that figures for the checks below have disappeared."
+      # The three checks below also cover the Oracle node. This one notices when its figures stop.
+      # The number in the last line is five figures
+      - name: metrics-oracle
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=max_over_time(up{job=~"oracle-.*"}[15m]) == 0
+          or absent_over_time(node_memory_working_set_bytes{cluster="oracle"}[15m])
+          or count(count by (__name__) (last_over_time({cluster="oracle",__name__=~"machine_memory_bytes|container_fs_usage_bytes|container_fs_limit_bytes|container_pressure_memory_waiting_seconds_total|container_start_time_seconds"}[15m]))) < 5
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "Figures from the Oracle cluster are missing for 15 minutes. Its memory, disk and restarts are not watched until they are back."
       - name: memory
         group: nodes
         url: *metrics
