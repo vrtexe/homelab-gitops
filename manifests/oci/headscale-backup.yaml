@@ -46,7 +46,10 @@ spec:
                 - sh
                 - -ec
                 - |
-                  rclone copy -v /backup ":s3:homelab-backups/headscale/$(date -u +%F)"
+                  dest=":s3:homelab-backups/headscale/$(date -u +%Y%m%dT%H%M%SZ)"
+                  rclone copy -v /backup "$dest" --exclude /db.sqlite
+                  # Last and on its own: the monitoring takes this file as proof of a complete backup
+                  rclone copy -v /backup/db.sqlite "$dest"
                   rclone delete -v --use-server-modtime --min-age 30d :s3:homelab-backups/headscale
               envFrom:
                 - secretRef:
