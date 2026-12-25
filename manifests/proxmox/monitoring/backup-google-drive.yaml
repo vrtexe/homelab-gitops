@@ -81,6 +81,9 @@ data:
       rm -rf plain; mkdir plain
       if ! "$@"; then
         fail "no complete backup of $service in the last 30 hours"
+      # Files that end in .age cannot be tested here, because the private key is not in the cluster
+      elif ! find plain -name '*.gz' | xargs -r gzip -t; then
+        fail "damaged archive in the backup of $service"
       elif ! tar -c -C plain . | ./age -R /config/recipient -o copy.age; then
         fail "cannot encrypt $service"
       elif ! rclone copyto copy.age "$DEST/$service/$service-$now.tar.age"; then
