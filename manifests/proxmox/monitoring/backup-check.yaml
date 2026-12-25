@@ -119,8 +119,8 @@ spec:
                   check forgejo forgejo 26h files.tar.gz.age
                   check headscale headscale 26h db.sqlite.age
                   # Not backup.info: Barman also uploads it when a backup starts or fails
-                  check keycloak-base cnpg/pg-shared/base 26h 'data*.tar.gz'
-                  check keycloak-wal cnpg/pg-shared/wals 2h '*'
+                  check keycloak-base cnpg/pg-shared-2/base 26h 'data*.tar.gz'
+                  check keycloak-wal cnpg/pg-shared-2/wals 2h '*'
                   # Written only by a good run at 05:00, so a failed or missing one shows at 05:50
                   check google-drive google-drive 24h30m index.txt
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age

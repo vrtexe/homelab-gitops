@@ -30,6 +30,8 @@ spec:
     retentionPolicy: 30d
     barmanObjectStore:
       destinationPath: s3://homelab-backups/cnpg
+      # One folder holds files of one key only, so a new key needs a new folder
+      serverName: pg-shared-2
       endpointURL: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
       s3AddressingStyle: path
       s3Credentials:
@@ -39,6 +41,9 @@ spec:
         secretAccessKey:
           name: backup-s3
           key: AWS_SECRET_ACCESS_KEY
+        sseCustomerKey:
+          name: pg-shared-backup-key
+          key: key
       data:
         compression: gzip
         jobs: 1

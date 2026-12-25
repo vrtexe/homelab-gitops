@@ -61,7 +61,9 @@ data:
     }
 
     # The newest finished base backup and every WAL file since its start
-    postgres() {
+    # In a subshell, so that no other file is read or written with the key
+    postgres() (
+      export RCLONE_S3_SSE_CUSTOMER_ALGORITHM=AES256 RCLONE_S3_SSE_CUSTOMER_KEY_BASE64="$PG_SHARED_KEY"
       base=""
       ids=$(rclone lsf -R --files-only --fast-list --use-server-modtime --max-age 30h --min-size 1B --include 'data*.tar.gz' "$BUCKET/$1/base/" | cut -d/ -f1 | sort -ru) || return
       for id in $ids; do
@@ -77,7 +79,7 @@ data:
       [ -n "$end" ] && grep -qE "/$end(\.gz)?\$" wals || return
       rclone copy "$BUCKET/$1/base/$base" "plain/$1/base/$base" &&
         rclone copy --files-from wals "$BUCKET/$1/wals" "plain/$1/wals"
-    }
+    )
 
     # copy <service> <command that fills the directory plain>
     copy() {
@@ -138,7 +140,7 @@ data:
       copy openbao newest openbao '*'
       copy forgejo newest forgejo files.tar.gz.age
       copy headscale newest headscale db.sqlite.age
-      copy keycloak postgres cnpg/pg-shared
+      copy keycloak postgres cnpg/pg-shared-2
       copy vaultwarden newest vaultwarden db.sqlite3.gz.age
 
       list_copies > after || { fail "cannot list the copies on Google Drive"; return; }
