@@ -89,6 +89,21 @@ spec:
               memory: 384Mi
             limits:
               memory: 768Mi
+          volumeMounts:
+            - name: theme
+              mountPath: /opt/keycloak/themes/shoreline/login
+      volumes:
+        - name: theme
+          configMap:
+            name: keycloak-theme-shoreline
+            items:
+              - {key: theme.properties, path: theme.properties}
+              - {key: base.css, path: resources/css/base.css}
+              - {key: shoreline.css, path: resources/css/shoreline.css}
+              - {key: inter.woff2, path: resources/fonts/inter.woff2}
+              - {key: mark.svg, path: resources/img/mark.svg}
+              - {key: shore.svg, path: resources/img/shore.svg}
+              - {key: shore-night.svg, path: resources/img/shore-night.svg}
 ---
 apiVersion: v1
 kind: Service
