@@ -15,7 +15,7 @@ spec:
           automountServiceAccountToken: false
           initContainers:
             - name: dump
-              image: docker.io/keinos/sqlite3:3.55.0
+              image: docker.io/keinos/sqlite3:3.55.0@sha256:0138718854c2b65d4134b2f835e9feede6245f72064efbc86a0dc702f7850329
               command:
                 - sh
                 - -euo
