@@ -113,6 +113,70 @@ data:
           - "[CONNECTED] == true"
         alerts: *alerts
 
+      # Each query below finds problems, so an empty answer is good. A dead server gives no
+      # answer, which fails too. The alert shows the answer, which names the node or the pod.
+      # Plain text works in the body as long as a query has no plus, percent or ampersand.
+      - name: metrics
+        group: nodes
+        url: &metrics http://victoria-metrics.observability.svc:8428/api/v1/query
+        method: POST
+        headers: &form
+          Content-Type: application/x-www-form-urlencoded
+        interval: 2m
+        # The number in the last line is five figures for each of the two nodes
+        body: >-
+          query=max_over_time(up[15m]) == 0
+          or absent_over_time(node_memory_working_set_bytes{node="vm-control-plane-1"}[15m])
+          or absent_over_time(node_memory_working_set_bytes{node="vm-node-1"}[15m])
+          or absent_over_time(kubelet_volume_stats_capacity_bytes[15m])
+          or count(count by (__name__, node) (last_over_time({__name__=~"machine_memory_bytes|container_fs_usage_bytes|container_fs_limit_bytes|container_pressure_memory_waiting_seconds_total|container_start_time_seconds"}[15m]))) < 10
+        conditions: &empty
+          - "[BODY].data.result == []"
+        alerts:
+          - type: ntfy
+            description: "Figures are missing for 15 minutes, or VictoriaMetrics does not answer. A number below 10 without a node means that figures for the checks below have disappeared."
+      - name: memory
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=min_over_time((node_memory_working_set_bytes / on(node) machine_memory_bytes)[15m:1m]) > 0.85
+          or rate(container_pressure_memory_waiting_seconds_total{id="/"}[15m]) > 0.1
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "More than 85% of a node's memory in use, or programs waiting for memory, for 15 minutes."
+      - name: disk
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        # The kubelet starts to delete images and pods when 15% of the node disk is free
+        body: >-
+          query=container_fs_usage_bytes / container_fs_limit_bytes > 0.75
+          or kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.15
+          or (kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.5
+          and predict_linear(kubelet_volume_stats_available_bytes[3d], 14d) < 0)
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "A node disk is more than 75% full, a volume more than 85%, or a volume is full within 14 days."
+      - name: restarts
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        # Five at most: ntfy refuses a message of more than 4096 bytes, and then no alert arrives
+        body: "query=topk(5, changes(container_start_time_seconds[1h]) >= 3)"
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "A container started three or more times within an hour."
+
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
     external-endpoints:

@@ -205,6 +205,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: victoria-metrics
   ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app: gatus
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
     # Kubelet probes. A port-forward does not pass this policy
     - fromEntities:
         - host
