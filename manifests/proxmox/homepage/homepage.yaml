@@ -32,7 +32,7 @@ data:
       Operate:
         style: row
         columns: 3
-      Public:
+      More:
         style: row
         columns: 3
 
@@ -40,9 +40,9 @@ data:
   # Health comes from Gatus as a badge, because its other answers contain addresses and error texts.
   services.yaml: |
     - Every day:
-        - Passwords:
+        - Vaultwarden:
             href: https://vaultwarden.home.vrtexe.com
-            description: Needs VPN
+            description: Passwords
             widget: &health
               type: customapi
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_vaultwarden/health/badge.shields
@@ -66,64 +66,70 @@ data:
                     - level: danger
                       when: equals
                       value: Failing
-        - Code:
+        - Forgejo:
             href: https://git.home.vrtexe.com
-            description: Needs VPN
+            description: Git repositories
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_forgejo/health/badge.shields
-        - Alerts:
+        - ntfy:
             href: https://ntfy.home.vrtexe.com
-            description: Needs VPN
+            description: Alerts
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_ntfy/health/badge.shields
     - Operate:
-        - Status:
+        - Gatus:
             href: https://status.home.vrtexe.com
-            description: Needs VPN
-        - Deployments:
+            description: Status of all services
+        - Argo CD:
             href: https://argocd.home.vrtexe.com
-            description: Needs VPN
+            description: Deployments
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_argocd/health/badge.shields
-        - Secrets:
+        - OpenBao:
             href: https://vault.home.vrtexe.com
-            description: Needs VPN
+            description: Secrets
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_openbao/health/badge.shields
-        - Server:
+        - Proxmox:
             href: https://proxmox.home.vrtexe.com
-            description: Needs VPN
+            description: Virtual machines
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/home_proxmox/health/badge.shields
-        - Logins:
+        - Keycloak:
             href: https://auth.cloud.vrtexe.com/admin/homelab/console/
-            description: Opens anywhere
+            description: Users and logins
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_keycloak/health/badge.shields
-        - VPN:
-            description: No page
+        - Headscale:
+            description: VPN server, no page
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_headscale/health/badge.shields
-    - Public:
+    - More:
         - My account:
             href: https://auth.cloud.vrtexe.com/realms/homelab/account/
-            description: Opens anywhere
-            widget:
-              <<: *health
-              url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_keycloak/health/badge.shields
+            description: Your Keycloak login
+        - Theme preview:
+            href: https://themes.home.vrtexe.com
+            description: Login page designs
         - Demo:
             href: https://demo.cloud.vrtexe.com
-            description: Opens anywhere
+            description: Public test page
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_demo/health/badge.shields
+        - GitOps repository:
+            href: https://github.com/vrtexe/homelab-gitops
+            description: GitHub
+        - Infrastructure repository:
+            href: https://github.com/vrtexe/home-lab-infrastructure
+            description: GitHub
 
   custom.css: |
     /* Colours of the Shoreline login page. Homepage's light theme takes its text and line colours from this scale. */
