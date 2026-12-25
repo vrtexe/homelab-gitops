@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: victoria-logs
+  namespace: observability
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victoria-logs
+  namespace: observability
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-logs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: victoria-logs
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: victoria-logs
+          image: docker.io/victoriametrics/victoria-logs:v1.56.0
+          args:
+            - -storageDataPath=/storage
+            - -retentionPeriod=30d
+            - -retention.maxDiskSpaceUsageBytes=4GiB
+            # The limit above never deletes the last two days. Refuse new logs before the volume is full
+            - -storage.minFreeDiskSpaceBytes=256MiB
+            - -memory.allowedBytes=64MiB
+          env:
+            # Without it, a few large searches at once exceed the limit below and the pod is killed
+            - name: GOMEMLIMIT
+              value: 200MiB
+          ports:
+            - name: http
+              containerPort: 9428
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: storage
+              mountPath: /storage
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: victoria-logs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-logs
+  namespace: observability
+spec:
+  selector:
+    app.kubernetes.io/name: victoria-logs
+  ports:
+    - name: http
+      port: 9428
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: victoria-logs-ingress
+  namespace: observability
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-logs
+  ingress:
+    # Kubelet probes. A port-forward does not pass this policy
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
