@@ -64,6 +64,10 @@ spec:
                           containerPort: 443
                           hostPort: 443
                           protocol: TCP
+                        - name: git-ssh
+                          containerPort: 22
+                          hostPort: 22
+                          protocol: TCP
       envoyService:
         type: ClusterIP
 ---
@@ -106,6 +110,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: git-ssh
+      protocol: TCP
+      port: 22
+      allowedRoutes:
+        kinds:
+          - kind: TCPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -239,3 +254,18 @@ spec:
     - backendRefs:
         - name: proxmox-webui
           port: 8006
+---
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: forgejo-ssh
+  namespace: forgejo
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: git-ssh
+  rules:
+    - backendRefs:
+        - name: forgejo-ssh
+          port: 22
