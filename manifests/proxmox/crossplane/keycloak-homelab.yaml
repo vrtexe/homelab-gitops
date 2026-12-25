@@ -38,7 +38,7 @@ spec:
   forProvider:
     realmIdRef:
       name: homelab
-    username: traykovski5@gmail.com
+    username: vangel
     email: traykovski5@gmail.com
     firstName: Vangel
     lastName: Trajkovski
@@ -64,7 +64,7 @@ spec:
     groupIdRef:
       name: homelab-admins
     members:
-      - traykovski5@gmail.com
+      - vangel
   providerConfigRef:
     name: default
 ---
@@ -278,6 +278,64 @@ spec:
       name: homelab
     clientIdRef:
       name: openbao
+    optionalScopes:
+      - groups
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: proxmox
+spec:
+  forProvider:
+    clientId: proxmox
+    name: Proxmox
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: proxmox
+    validRedirectUris:
+      - https://proxmox.home.vrtexe.com
+  writeConnectionSecretToRef:
+    name: keycloak-client-proxmox
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: proxmox-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    fullPath: false
+    addToIdToken: true
+    addToAccessToken: true
+    addToUserinfo: true
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: proxmox
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: proxmox-optional-scopes
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: proxmox
     optionalScopes:
       - groups
   providerConfigRef:
