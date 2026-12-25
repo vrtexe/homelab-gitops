@@ -62,7 +62,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "node_memory_working_set_bytes / on(node) machine_memory_bytes",
+         "expr": "node_memory_working_set_bytes{cluster=\"\"} / on(node) machine_memory_bytes",
          "legendFormat": "{{node}}",
          "instant": true
         }
@@ -137,7 +137,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "rate(node_cpu_usage_seconds_total[5m]) / 2",
+         "expr": "rate(node_cpu_usage_seconds_total{cluster=\"\"}[5m]) / 2",
          "legendFormat": "{{node}}",
          "instant": true
         }
@@ -212,7 +212,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "container_fs_usage_bytes / container_fs_limit_bytes",
+         "expr": "container_fs_usage_bytes{cluster=\"\"} / container_fs_limit_bytes",
          "legendFormat": "{{node}}",
          "instant": true
         }
@@ -287,7 +287,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "sum(changes_prometheus(container_start_time_seconds[$__range]))",
+         "expr": "sum(changes_prometheus(container_start_time_seconds{cluster=\"\"}[$__range]))",
          "legendFormat": "Restarts",
          "instant": true
         }
@@ -350,7 +350,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": true,
-         "expr": "node_memory_working_set_bytes",
+         "expr": "node_memory_working_set_bytes{cluster=\"\"}",
          "legendFormat": "{{node}}"
         },
         {
@@ -360,7 +360,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": true,
-         "expr": "machine_memory_bytes",
+         "expr": "machine_memory_bytes{cluster=\"\"}",
          "legendFormat": "{{node}} installed"
         }
        ],
@@ -509,7 +509,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": true,
-         "expr": "rate(node_cpu_usage_seconds_total[$__rate_interval])",
+         "expr": "rate(node_cpu_usage_seconds_total{cluster=\"\"}[$__rate_interval])",
          "legendFormat": "{{node}}"
         }
        ],
@@ -661,7 +661,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "sort_desc(topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{pod!=\"\"})))",
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{cluster=\"\", pod!=\"\"})))",
          "legendFormat": "{{pod}}",
          "instant": true
         }
@@ -737,7 +737,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "sort_desc(topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{pod!=\"\"}[5m]))))",
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{cluster=\"\", pod!=\"\"}[5m]))))",
          "legendFormat": "{{pod}}",
          "instant": true
         }
@@ -889,7 +889,7 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "sum by (namespace, pod, container) (changes_prometheus(container_start_time_seconds[$__range])) > 0",
+         "expr": "sum by (namespace, pod, container) (changes_prometheus(container_start_time_seconds{cluster=\"\"}[$__range])) > 0",
          "legendFormat": "",
          "instant": true,
          "format": "table"

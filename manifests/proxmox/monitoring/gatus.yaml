@@ -149,11 +149,11 @@ data:
         interval: 2m
         # The number in the last line is five figures for each of the two nodes
         body: >-
-          query=max_over_time(up[15m]) == 0
+          query=max_over_time(up{job=~"resource|cadvisor|kubelet"}[15m]) == 0
           or absent_over_time(node_memory_working_set_bytes{node="vm-control-plane-1"}[15m])
           or absent_over_time(node_memory_working_set_bytes{node="vm-node-1"}[15m])
           or absent_over_time(kubelet_volume_stats_capacity_bytes[15m])
-          or count(count by (__name__, node) (last_over_time({__name__=~"machine_memory_bytes|container_fs_usage_bytes|container_fs_limit_bytes|container_pressure_memory_waiting_seconds_total|container_start_time_seconds"}[15m]))) < 10
+          or count(count by (__name__, node) (last_over_time({cluster="",__name__=~"machine_memory_bytes|container_fs_usage_bytes|container_fs_limit_bytes|container_pressure_memory_waiting_seconds_total|container_start_time_seconds"}[15m]))) < 10
         conditions: &empty
           - "[BODY].data.result == []"
         alerts:
