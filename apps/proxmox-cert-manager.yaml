@@ -16,6 +16,20 @@ spec:
           enabled: true
         config:
           enableGatewayAPI: true
+        resources:
+          requests:
+            cpu: 5m
+            memory: 35Mi
+        webhook:
+          resources:
+            requests:
+              cpu: 5m
+              memory: 25Mi
+        cainjector:
+          resources:
+            requests:
+              cpu: 5m
+              memory: 180Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager
