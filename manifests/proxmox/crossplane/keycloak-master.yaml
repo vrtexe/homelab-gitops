@@ -6,8 +6,16 @@ metadata:
   annotations:
     crossplane.io/external-name: master
 spec:
-  managementPolicies: ["Observe"]
+  managementPolicies: ["Observe", "Update"]
+  deletionPolicy: Orphan
   forProvider:
     realm: master
+    # An update clears these three when they are left out
+    displayName: Keycloak
+    displayNameHtml: <div class="kc-logo-text"><span>Keycloak</span></div>
+    defaultSignatureAlgorithm: RS256
+    loginTheme: shoreline
+    accountTheme: shoreline
+    adminTheme: shoreline
   providerConfigRef:
     name: default
