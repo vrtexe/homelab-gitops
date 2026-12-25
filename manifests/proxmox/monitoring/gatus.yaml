@@ -126,6 +126,15 @@ data:
             failure-threshold: 2
             success-threshold: 1
             description: "The OCI admin rules may not match the home address. Argo CD and kubectl lose access after an address change."
+      - name: google-drive
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts:
+          - type: ntfy
+            failure-threshold: 1
+            success-threshold: 1
+            description: "No good copy to Google Drive in the last day. The log of the job backup-google-drive in the namespace monitoring has the reason."
 ---
 apiVersion: apps/v1
 kind: Deployment
