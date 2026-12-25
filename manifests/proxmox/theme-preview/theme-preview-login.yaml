@@ -30,3 +30,25 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: Password
           name: theme-preview-oidc
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: theme-preview-login
+  namespace: theme-preview
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: theme-preview
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: theme-preview
+    clientSecret:
+      name: theme-preview-oidc
+    redirectURL: https://themes.home.vrtexe.com/oauth2/callback
+    logoutPath: /logout
