@@ -1,3 +1,6 @@
 resourcesRBACManager:
   requests:
     cpu: 10m
+provider:
+  # The policy "default" is in manifests/proxmox/crossplane/activation-policy.yaml
+  defaultActivations: []

@@ -1,0 +1,31 @@
+# Takes the place of the policy "default" that Crossplane creates with "*".
+# Every definition costs the API server about 3 MiB, so list only what is used.
+# A definition that was activated once stays active when it is removed here.
+# A name with a typo is ignored without a message, and Argo CD does not report a
+# failed sync. After adding a kind, check that its definition is there and that
+# the object is synced and ready.
+apiVersion: apiextensions.crossplane.io/v1alpha1
+kind: ManagedResourceActivationPolicy
+metadata:
+  name: default
+spec:
+  activate:
+    - "*.objectstorage.oci.upbound.io"
+    - "*.objectstorage.oci.m.upbound.io"
+    - bindings.authenticationflow.keycloak.crossplane.io
+    - executions.authenticationflow.keycloak.crossplane.io
+    - flows.authenticationflow.keycloak.crossplane.io
+    - subflows.authenticationflow.keycloak.crossplane.io
+    - groups.group.keycloak.crossplane.io
+    - memberships.group.keycloak.crossplane.io
+    - roles.group.keycloak.crossplane.io
+    - clientdefaultscopes.openidclient.keycloak.crossplane.io
+    - clientoptionalscopes.openidclient.keycloak.crossplane.io
+    - clients.openidclient.keycloak.crossplane.io
+    - clientscopes.openidclient.keycloak.crossplane.io
+    - clientserviceaccountrealmroles.openidclient.keycloak.crossplane.io
+    - groupmembershipprotocolmappers.openidgroup.keycloak.crossplane.io
+    - realms.realm.keycloak.crossplane.io
+    - roles.role.keycloak.crossplane.io
+    - roles.user.keycloak.crossplane.io
+    - users.user.keycloak.crossplane.io
