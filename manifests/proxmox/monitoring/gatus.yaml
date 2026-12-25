@@ -76,6 +76,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: headplane
+        group: home
+        # Also fails when Headplane does not reach Headscale
+        url: https://vpn.home.vrtexe.com/admin/healthz
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: keycloak
         group: cloud
         url: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
