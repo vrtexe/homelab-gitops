@@ -84,6 +84,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: grafana
+        group: home
+        url: https://grafana.home.vrtexe.com/api/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].database == ok"
+        alerts: *alerts
       - name: keycloak
         group: cloud
         url: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
