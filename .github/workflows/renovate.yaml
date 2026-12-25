@@ -1,0 +1,38 @@
+name: Renovate
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: Only log what would be proposed
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency: renovate
+
+jobs:
+  updates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      # The version lives outside this file, because the job's token may not change workflows
+      - name: Propose updates
+        shell: bash
+        env:
+          RENOVATE_TOKEN: ${{ github.token }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
+        run: |
+          image=$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/renovate.Dockerfile" | sed -nE 's/^FROM (\S+@sha256:[0-9a-f]{64})$/\1/p')
+          docker run --rm -e RENOVATE_TOKEN -e RENOVATE_REPOSITORIES -e RENOVATE_DRY_RUN "$image" | tee log
+          # Renovate ends with 0 even when a registry failure stopped the whole run
+          ! grep -q 'External host error causing abort' log

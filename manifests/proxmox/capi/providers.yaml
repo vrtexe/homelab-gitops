@@ -9,6 +9,7 @@ metadata:
   name: cluster-api
   namespace: capi-system
 spec:
+  # renovate: datasource=github-releases depName=kubernetes-sigs/cluster-api
   version: v1.15.1
   deployment:
     containers:
@@ -29,6 +30,7 @@ metadata:
   name: talos
   namespace: cabpt-system
 spec:
+  # renovate: datasource=github-releases depName=siderolabs/cluster-api-bootstrap-provider-talos
   version: v0.6.13
   deployment:
     containers:
@@ -53,6 +55,7 @@ metadata:
   name: talos
   namespace: cacppt-system
 spec:
+  # renovate: datasource=github-releases depName=siderolabs/cluster-api-control-plane-provider-talos
   version: v0.5.14
   deployment:
     containers:
@@ -77,6 +80,7 @@ metadata:
   name: oci
   namespace: cluster-api-provider-oci-system
 spec:
+  # renovate: datasource=github-releases depName=oracle/cluster-api-provider-oci
   version: v0.26.0
   configSecret:
     name: capoci-variables

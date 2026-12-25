@@ -1,0 +1,208 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+
+  // A merge to main is live on both clusters within minutes, so only a person merges
+  automerge: false,
+  platformAutomerge: false,
+  prConcurrentLimit: 5,
+  prHourlyLimit: 2,
+  rebaseWhen: "conflicted",
+  // Release notes name the flaws a version fixes, and this repository is public
+  fetchChangeLogs: "off",
+  prHeader: "Merging puts this live within minutes.",
+
+  // GitHub's dependency alerts do not cover these files, and the job's token cannot read them.
+  vulnerabilityAlerts: { enabled: false },
+
+  // A release without a known date counts as too new and waits in the Dependency Dashboard
+  minimumReleaseAge: "7 days",
+  patch: { minimumReleaseAge: "3 days" },
+  major: { dependencyDashboardApproval: true },
+
+  argocd: { managerFilePatterns: ["/^apps/.+\\.yaml$/"] },
+  kubernetes: { managerFilePatterns: ["/^manifests/.+\\.yaml$/"] },
+  crossplane: { managerFilePatterns: ["/^manifests/proxmox/crossplane/.+\\.yaml$/"] },
+
+  customManagers: [
+    {
+      // Versions no built-in manager knows: put "# renovate: datasource=... depName=..." above them
+      customType: "regex",
+      managerFilePatterns: ["/^(apps|manifests)/.+\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>v?\\d\\S+)",
+      ],
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^manifests/.+\\.yaml$/"],
+      matchStrings: [
+        "- name: AGE_VERSION\\s+value: (?<currentValue>\\S+)\\s+- name: AGE_SHA256\\s+value: (?<currentDigest>[a-f0-9]{64})",
+      ],
+      depNameTemplate: "FiloSottile/age",
+      datasourceTemplate: "github-release-attachments",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^apps/.+\\.yaml$/"],
+      matchStrings: ["https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<currentValue>[^/\\s]+)/"],
+      datasourceTemplate: "github-releases",
+    },
+  ],
+
+  packageRules: [
+    // This repository itself, and the apiVersion fields of built-in kinds
+    { matchDatasources: ["git-tags", "kubernetes-api"], enabled: false },
+
+    // GHCR, Quay and code.forgejo.org give no release dates. These sources publish the same versions with dates.
+    { matchDepNames: ["ghcr.io/twin/gatus"], overridePackageName: "twinproduction/gatus" },
+    { matchDepNames: ["ghcr.io/tailscale/tailscale"], overridePackageName: "tailscale/tailscale" },
+    { matchDepNames: ["ghcr.io/fatedier/frpc"], overridePackageName: "fatedier/frpc" },
+    { matchDepNames: ["ghcr.io/fatedier/frps"], overridePackageName: "fatedier/frps" },
+    // Headscale is published with and without a leading v
+    { matchDepNames: ["ghcr.io/juanfont/headscale"], overridePackageName: "headscale/headscale", allowedVersions: "/^\\d/" },
+    { matchDepNames: ["ghcr.io/0xerr0r/blocky"], overridePackageName: "spx01/blocky" },
+    { matchDepNames: ["quay.io/openbao/openbao"], overridePackageName: "openbao/openbao" },
+    { matchDepNames: ["quay.io/keycloak/keycloak"], overridePackageName: "keycloak/keycloak" },
+    {
+      matchDepNames: ["ghcr.io/openbao/charts/openbao"],
+      overrideDatasource: "helm",
+      overridePackageName: "openbao",
+      registryUrls: ["https://openbao.github.io/openbao-helm"],
+    },
+    {
+      matchDepNames: ["ghcr.io/external-secrets/charts/external-secrets"],
+      overrideDatasource: "helm",
+      overridePackageName: "external-secrets",
+      registryUrls: ["https://charts.external-secrets.io"],
+    },
+    {
+      matchDepNames: ["code.forgejo.org/forgejo-helm/forgejo"],
+      overrideDatasource: "forgejo-releases",
+      overridePackageName: "forgejo-helm/forgejo-helm",
+      registryUrls: ["https://code.forgejo.org"],
+      extractVersion: "^v(?<version>.+)$",
+    },
+    {
+      matchDepNames: ["ghcr.io/techarohq/anubis"],
+      overrideDatasource: "go",
+      overridePackageName: "github.com/TecharoHQ/anubis",
+    },
+    {
+      matchDepNames: ["ghcr.io/kdwils/charts/envoy-proxy-bouncer"],
+      overrideDatasource: "go",
+      overridePackageName: "github.com/kdwils/envoy-proxy-crowdsec-bouncer",
+      extractVersion: "^v(?<version>.+)$",
+    },
+    {
+      matchDepNames: ["ghcr.io/aellwein/cert-manager-webhook-desec/cert-manager-webhook-desec"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "aellwein/cert-manager-webhook-desec",
+    },
+    {
+      matchDepNames: ["ghcr.io/desec-community/external-dns-desec-webhook-rs"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "desec-community/external-dns-desec-webhook-rs",
+    },
+    {
+      matchDepNames: ["ghcr.io/oracle/provider-family-oci", "ghcr.io/oracle/provider-oci-objectstorage"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "oracle/crossplane-provider-oci",
+      groupName: "Oracle Crossplane providers",
+    },
+    {
+      matchDepNames: ["xpkg.upbound.io/crossplane-contrib/provider-keycloak"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "crossplane-contrib/provider-keycloak",
+    },
+    // No dated source exists, so nothing can wait: a person ticks it after checking the release date
+    {
+      matchDepNames: ["ghcr.io/sergelogvinov/charts/proxmox-csi-plugin"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+      dependencyDashboardApproval: true,
+    },
+
+    // Client and server must match
+    { matchDepNames: ["ghcr.io/fatedier/frp{c,s}"], groupName: "frp" },
+    { matchFileNames: ["apps/proxmox-capi-operator.yaml", "manifests/proxmox/capi/**"], groupName: "Cluster API" },
+
+    // Even minor versions are the stable line
+    { matchDepNames: ["nginx"], allowedVersions: "/^\\d+\\.\\d*[02468]([.-]|$)/" },
+
+    // One line at a time: patches are proposed, a new minor needs a tick in the Dependency Dashboard
+    {
+      matchDepNames: [
+        "docker.io/envoyproxy/gateway-helm",
+        "crossplane",
+        "quay.io/keycloak/keycloak",
+        "quay.io/openbao/openbao",
+        "ghcr.io/openbao/charts/openbao",
+        "cloudnative-pg",
+        "ghcr.io/juanfont/headscale",
+        "docker.io/vaultwarden/server",
+        "code.forgejo.org/forgejo-helm/forgejo",
+        "ghcr.io/external-secrets/charts/external-secrets",
+        "xpkg.upbound.io/crossplane-contrib/provider-keycloak",
+        "ghcr.io/oracle/provider-family-oci",
+        "ghcr.io/oracle/provider-oci-objectstorage",
+      ],
+      separateMinorPatch: true,
+      separateMultipleMinor: true,
+      separateMultipleMajor: true,
+      minor: { dependencyDashboardApproval: true },
+      prHeader: "Merging puts this live within minutes. Read the upgrade notes and check the last backup first.",
+    },
+    {
+      matchDepNames: ["docker.io/envoyproxy/gateway-helm"],
+      // The chart is published with and without the leading v
+      allowedVersions: "/^v/",
+    },
+    // One cluster at a time
+    {
+      matchDepNames: ["docker.io/envoyproxy/gateway-helm"],
+      matchFileNames: ["apps/envoy.yaml"],
+      additionalBranchPrefix: "home-",
+      commitMessageSuffix: "at home",
+      prHeader: "Merging replaces Envoy at home and interrupts every home site. Pull the new Envoy image onto the worker first.",
+    },
+    {
+      matchDepNames: ["docker.io/envoyproxy/gateway-helm"],
+      matchFileNames: ["apps/oci/envoy-gateway.yaml"],
+      additionalBranchPrefix: "oracle-",
+      commitMessageSuffix: "on Oracle",
+      prHeader: "Merging replaces Envoy on Oracle and interrupts Keycloak, Headscale and the public sites. Pull the new Envoy image onto the node first, and merge only while at home.",
+    },
+    {
+      matchDepNames: ["cloudnative-pg"],
+      prHeader: "Merging puts this live within minutes. CloudNativePG 1.32 removes the backup section that pg-shared uses, so move to the Barman Cloud plugin before that version.",
+    },
+    {
+      matchDepNames: ["crowdsec"],
+      prHeader: "Merging puts this live within minutes. First set hub_branch in apps/oci/crowdsec/values.yaml to a commit that fits the new CrowdSec version.",
+    },
+    {
+      matchFileNames: ["apps/forgejo/values.yaml"],
+      matchDatasources: ["github-releases"],
+      prHeader: "Forgejo downloads a theme only when its file is missing, so delete the old CSS file after merging.",
+    },
+
+    {
+      matchDepNames: ["FiloSottile/age"],
+      prHeader: "Merging puts this live within minutes. Check that AGE_SHA256 changed as well, because the backups stop on a wrong checksum.",
+    },
+
+    // Reachable from the internet: first in line
+    {
+      matchDepNames: [
+        "docker.io/envoyproxy/gateway-helm",
+        "quay.io/keycloak/keycloak",
+        "ghcr.io/juanfont/headscale",
+        "ghcr.io/fatedier/frp{c,s}",
+        "ghcr.io/techarohq/anubis",
+        "nginx",
+      ],
+      prPriority: 10,
+    },
+    { matchDepNames: ["docker.io/renovate/renovate"], schedule: ["* 0-6 1 * *"] },
+  ],
+}
