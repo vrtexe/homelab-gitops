@@ -8,6 +8,8 @@ spec:
     enabled: true
     displayName: Homelab
     loginTheme: shoreline
+    accountTheme: shoreline
+    adminTheme: shoreline
     passwordPolicy: length(12) and notUsername and notEmail and passwordHistory(3)
     securityDefenses:
       bruteForceDetection:
