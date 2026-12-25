@@ -20,6 +20,25 @@ data:
     auth.tokenSource.file.path = "/etc/frp/token"
 
     transport.tls.force = true
+
+    # No password: it listens only inside the pod, and home asks for the Keycloak login
+    webServer.addr = "127.0.0.1"
+    webServer.port = 7500
+  dashboard.toml: |
+    serverAddr = "127.0.0.1"
+    serverPort = 7000
+    loginFailExit = false
+
+    auth.method = "token"
+    auth.tokenSource.type = "file"
+    auth.tokenSource.file.path = "/etc/frp/token"
+
+    [[proxies]]
+    name = "frps-dashboard"
+    type = "stcp"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    localIP = "127.0.0.1"
+    localPort = 7500
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -79,6 +98,36 @@ spec:
               memory: 32Mi
             limits:
               memory: 128Mi
+        # Offers the web page to the frpc at home, through the tunnel
+        - name: dashboard
+          image: ghcr.io/fatedier/frpc:v0.72.1
+          args: ["-c", "/etc/frp/dashboard.toml"]
+          env:
+            - name: FRP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: frp-auth
+                  key: token
+          volumeMounts:
+            - name: config
+              mountPath: /etc/frp/dashboard.toml
+              subPath: dashboard.toml
+              readOnly: true
+            - name: token
+              mountPath: /etc/frp/token
+              subPath: token
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
       volumes:
         - name: config
           configMap:
@@ -93,6 +142,8 @@ metadata:
   name: frps-vhost
   namespace: frp
 spec:
+  # A failed dashboard container makes the pod unready, and the public pages must stay up
+  publishNotReadyAddresses: true
   selector:
     app: frps
   ports:
