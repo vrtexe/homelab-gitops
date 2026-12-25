@@ -25,3 +25,35 @@ spec:
       memory: 256Mi
     limits:
       memory: 512Mi
+  # Removed in CloudNativePG 1.32: move to the Barman Cloud plugin before that upgrade.
+  backup:
+    retentionPolicy: 30d
+    barmanObjectStore:
+      destinationPath: s3://homelab-backups/cnpg
+      endpointURL: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+      s3AddressingStyle: path
+      s3Credentials:
+        accessKeyId:
+          name: backup-s3
+          key: AWS_ACCESS_KEY_ID
+        secretAccessKey:
+          name: backup-s3
+          key: AWS_SECRET_ACCESS_KEY
+      data:
+        compression: gzip
+        jobs: 1
+      wal:
+        compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: pg-shared
+  namespace: postgres
+spec:
+  # Six fields, seconds first.
+  schedule: "0 0 3 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: pg-shared

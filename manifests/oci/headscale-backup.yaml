@@ -1,0 +1,80 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: headscale-backup
+  namespace: headscale
+spec:
+  schedule: "30 3 * * *"
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          initContainers:
+            - name: dump
+              image: docker.io/keinos/sqlite3:3.55.0
+              command:
+                - sh
+                - -ec
+                - |
+                  sqlite3 -readonly /data/db.sqlite ".backup /backup/db.sqlite"
+                  sqlite3 /backup/db.sqlite "pragma integrity_check" | grep -x ok
+                  cp /data/noise_private.key /data/derp_server_private.key /backup/
+              securityContext:
+                # The image defaults to a non-root user, which cannot read the root-owned key files.
+                runAsUser: 0
+              volumeMounts:
+                # Read-only works while Headscale is running, because its -shm and -wal files exist.
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 64Mi
+          containers:
+            - name: upload
+              image: docker.io/rclone/rclone:1.76.1
+              command:
+                - sh
+                - -ec
+                - |
+                  rclone copy -v /backup ":s3:homelab-backups/headscale/$(date -u +%F)"
+                  rclone delete -v --use-server-modtime --min-age 30d :s3:homelab-backups/headscale
+              envFrom:
+                - secretRef:
+                    name: backup-s3
+              env:
+                - name: RCLONE_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_S3_ENDPOINT
+                  value: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+                - name: RCLONE_S3_REGION
+                  value: eu-frankfurt-1
+                - name: RCLONE_S3_NO_CHECK_BUCKET
+                  value: "true"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: headscale-data
+            - name: backup
+              emptyDir: {}
