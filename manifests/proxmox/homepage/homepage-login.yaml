@@ -51,3 +51,30 @@ spec:
       backendRefs:
         - name: homepage
           port: 80
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: homepage-login
+  namespace: homepage
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: homepage
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: homepage
+    clientSecret:
+      name: homepage-oidc
+    redirectURL: https://start.home.vrtexe.com/oauth2/callback
+    logoutPath: /logout
+    # Background requests of an open page get 401 instead of a login page they cannot show
+    denyRedirect:
+      headers:
+        - name: Sec-Fetch-Mode
+          value: cors
