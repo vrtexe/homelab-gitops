@@ -114,8 +114,10 @@ data:
       "groups": {
         "group:admins": ["homelab@"],
         // Devices that log in through Keycloak: phones and the Mac. Exactly one Headscale user may
-        // have this name: with two, the server does not start.
-        "group:personal": ["vangel@"]
+        // have each name: with two, the server does not start.
+        "group:personal": ["vangel@"],
+        // Other people: the home sites, but no device
+        "group:family": ["martin@"]
       },
       "hosts": { "home-sites": "192.168.100.30/32" },
       "tagOwners": { "tag:subnet-router": ["group:admins"] },
@@ -123,7 +125,8 @@ data:
       "acls": [
         { "action": "accept", "src": ["group:admins"], "dst": ["*:*"] },
         // DNS, the sites and Git; SSH to the laptop, the only admin device
-        { "action": "accept", "src": ["group:personal"], "dst": ["home-sites:22,53,80,443", "group:admins:22"] }
+        { "action": "accept", "src": ["group:personal"], "dst": ["home-sites:22,53,80,443", "group:admins:22"] },
+        { "action": "accept", "src": ["group:family"], "dst": ["home-sites:22,53,80,443"] }
       ]
     }
 ---
