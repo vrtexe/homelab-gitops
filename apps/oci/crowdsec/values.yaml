@@ -11,7 +11,8 @@ lapi:
   strategy:
     type: Recreate
   env:
-    - name: BOUNCER_KEY_envoy-bouncer
+    # No hyphen: the start script is bash and would not see the variable.
+    - name: BOUNCER_KEY_envoybouncer
       valueFrom:
         secretKeyRef:
           name: crowdsec-bouncer-key
