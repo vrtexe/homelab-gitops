@@ -107,9 +107,10 @@ data:
     }
 
     run() {
-      wget -q -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" &&
-        echo "$AGE_SHA256  age.tar.gz" | sha256sum -c && tar -xzf age.tar.gz --strip-components 1 age/age ||
-        { fail "cannot download age"; return; }
+      # Rides out an outage of GitHub, until activeDeadlineSeconds
+      until wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" &&
+        echo "$AGE_SHA256  age.tar.gz" | sha256sum -c; do sleep 30; done
+      tar -xzf age.tar.gz --strip-components 1 age/age || { fail "cannot unpack age"; return; }
 
       if ! error=$(rclone mkdir "$DEST" 2>&1) || ! list_copies > before; then
         echo "$error"

@@ -23,11 +23,14 @@ spec:
                 - -c
                 - |
                   cd /work
-                  wget -q -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-arm64.tar.gz"
-                  echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
+                  # Rides out an outage of GitHub, until activeDeadlineSeconds
+                  until wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-arm64.tar.gz" &&
+                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c; do sleep 30; done
                   tar -xzf age.tar.gz --strip-components 1 age/age
                   sqlite3 -readonly /data/db.sqlite ".backup db.sqlite"
                   sqlite3 db.sqlite "pragma integrity_check" | grep -x ok
+                  # An empty file passes the check above
+                  [ "$(sqlite3 db.sqlite 'select count(*) from nodes')" -gt 0 ]
                   ./age -r "$AGE_RECIPIENT" -o /backup/db.sqlite.age db.sqlite
                   for key in noise_private.key derp_server_private.key; do
                     ./age -r "$AGE_RECIPIENT" -o "/backup/$key.age" "/data/$key"

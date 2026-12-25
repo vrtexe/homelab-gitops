@@ -67,12 +67,14 @@ spec:
                 - -c
                 - |
                   cd /work
-                  wget -q -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
-                  echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
+                  # Rides out an outage of GitHub, until activeDeadlineSeconds
+                  until wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" &&
+                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c; do sleep 30; done
                   tar -xzf age.tar.gz --strip-components 1 age/age
                   sqlite3 -readonly -cmd ".timeout 60000" /data/db.sqlite3 ".backup db.sqlite3"
                   [ "$(sqlite3 db.sqlite3 'PRAGMA integrity_check')" = ok ]
-                  [ "$(sqlite3 db.sqlite3 'select count(*) from users')" -gt 0 ]
+                  # An empty file passes the check above
+                  [ "$(sqlite3 db.sqlite3 'SELECT count(*) FROM users')" -gt 0 ]
                   gzip -c db.sqlite3 | ./age -r "$AGE_RECIPIENT" -o /backup/db.sqlite3.gz.age
                   tar -cz -C /data \
                     --exclude './db.sqlite3*' --exclude ./lost+found --exclude ./tmp \

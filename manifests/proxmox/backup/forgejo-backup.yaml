@@ -43,11 +43,14 @@ spec:
                 - -c
                 - |
                   cd /work
-                  wget -q -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
-                  echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
+                  # Rides out an outage of GitHub, until activeDeadlineSeconds
+                  until wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" &&
+                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c; do sleep 30; done
                   tar -xzf age.tar.gz --strip-components 1 age/age
                   sqlite3 -readonly -cmd ".timeout 60000" /data/forgejo.db ".backup forgejo.db"
                   [ "$(sqlite3 forgejo.db 'PRAGMA integrity_check')" = ok ]
+                  # An empty file passes the check above
+                  [ "$(sqlite3 forgejo.db 'SELECT count(*) FROM user')" -gt 0 ]
                   # repo-archive is not in the backup, and Forgejo answers 500 for an archive it has only in the database
                   sqlite3 forgejo.db 'DELETE FROM repo_archiver'
                   gzip -c forgejo.db | ./age -r "$AGE_RECIPIENT" -o /backup/forgejo.db.gz.age
