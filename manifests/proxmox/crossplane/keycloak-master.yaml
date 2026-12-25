@@ -17,5 +17,12 @@ spec:
     loginTheme: shoreline
     accountTheme: shoreline
     adminTheme: shoreline
+    securityDefenses:
+      bruteForceDetection:
+        permanentLockout: false
+        maxLoginFailures: 10
+        waitIncrementSeconds: 60
+        maxFailureWaitSeconds: 900
+        failureResetTimeSeconds: 43200
   providerConfigRef:
     name: default
