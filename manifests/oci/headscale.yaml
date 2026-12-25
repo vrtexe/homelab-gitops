@@ -147,6 +147,9 @@ spec:
       labels:
         app: headscale
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: headscale
           image: ghcr.io/juanfont/headscale:0.29.9
@@ -191,6 +194,12 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+          securityContext:
+            # Still root, because the files in the volume belong to root
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           resources:
             requests:
               cpu: 10m
