@@ -10,6 +10,7 @@ spec:
       targetRevision: HEAD
       ref: repo
     - repoURL: oci://code.forgejo.org/forgejo-helm/forgejo
+      path: .
       targetRevision: 17.3.5
       helm:
         valueFiles:
@@ -18,9 +19,6 @@ spec:
     server: https://kubernetes.default.svc
     namespace: forgejo
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

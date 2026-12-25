@@ -10,6 +10,7 @@ spec:
     chart: cert-manager
     targetRevision: v1.22.0
     helm:
+      releaseName: cert-manager
       valuesObject:
         crds:
           enabled: true
@@ -19,9 +20,6 @@ spec:
     server: https://92.5.182.161:6443
     namespace: cert-manager
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

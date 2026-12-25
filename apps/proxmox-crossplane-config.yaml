@@ -13,9 +13,6 @@ spec:
     server: https://kubernetes.default.svc
     namespace: crossplane-system
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - ServerSideApply=true
       - SkipDryRunOnMissingResource=true

@@ -13,15 +13,13 @@ spec:
       chart: external-dns
       targetRevision: 1.24.0
       helm:
+        releaseName: external-dns
         valueFiles:
           - $repo/apps/oci/external-dns/values.yaml
   destination:
     server: https://92.5.182.161:6443
     namespace: external-dns
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

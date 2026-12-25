@@ -1,12 +1,17 @@
 container_runtime: containerd
 
+# Without this the chart renders a new random Secret on every Argo CD refresh.
+secrets:
+  externalSecret:
+    name: crowdsec-lapi-secrets
+
 lapi:
   enabled: true
   replicas: 1
   strategy:
     type: Recreate
   env:
-    - name: BOUNCER_KEY_envoybouncer
+    - name: BOUNCER_KEY_envoy-bouncer
       valueFrom:
         secretKeyRef:
           name: crowdsec-bouncer-key

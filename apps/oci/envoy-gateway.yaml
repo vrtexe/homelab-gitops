@@ -9,13 +9,12 @@ spec:
     path: .
     repoURL: oci://docker.io/envoyproxy/gateway-helm
     targetRevision: v1.8.2
+    helm:
+      releaseName: eg
   destination:
     server: https://92.5.182.161:6443
     namespace: envoy-gateway-system
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

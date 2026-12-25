@@ -10,17 +10,16 @@ spec:
       targetRevision: HEAD
       ref: repo
     - repoURL: oci://ghcr.io/kdwils/charts/envoy-proxy-bouncer
+      path: .
       targetRevision: 0.8.5
       helm:
+        releaseName: crowdsec-bouncer
         valueFiles:
           - $repo/apps/oci/crowdsec-bouncer/values.yaml
   destination:
     server: https://92.5.182.161:6443
     namespace: envoy-gateway-system
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

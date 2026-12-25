@@ -9,13 +9,12 @@ spec:
     repoURL: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
     targetRevision: 0.30.0
+    helm:
+      releaseName: cnpg
   destination:
     server: https://92.5.182.161:6443
     namespace: cnpg-system
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

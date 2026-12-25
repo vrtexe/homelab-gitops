@@ -10,6 +10,7 @@ spec:
       targetRevision: HEAD
       ref: repo
     - repoURL: oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin
+      path: .
       targetRevision: 0.5.18
       helm:
         valueFiles:
@@ -18,9 +19,6 @@ spec:
     server: https://kubernetes.default.svc
     namespace: csi-proxmox
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

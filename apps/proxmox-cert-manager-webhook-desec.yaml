@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-cert-manager-webhook-desec
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: oci://ghcr.io/aellwein/cert-manager-webhook-desec/cert-manager-webhook-desec
+    path: .
+    targetRevision: 0.1.3
+    helm:
+      releaseName: cert-manager-webhook-desec
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
