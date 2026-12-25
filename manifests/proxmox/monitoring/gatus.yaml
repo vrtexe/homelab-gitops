@@ -135,6 +135,11 @@ data:
             failure-threshold: 1
             success-threshold: 1
             description: "No good copy to Google Drive in the last day. The log of the job backup-google-drive in the namespace monitoring has the reason."
+      - name: vaultwarden
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -121,6 +121,7 @@ spec:
                   check keycloak-wal cnpg/pg-shared/wals 2h '*'
                   # Written only by a good run at 05:00, so a failed or missing one shows at 05:50
                   check google-drive google-drive 24h30m index.txt
+                  check vaultwarden vaultwarden 26h db.sqlite3.gz.age
                   exit $exit_code
               env:
                 - name: BUCKET
