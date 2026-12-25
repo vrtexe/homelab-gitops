@@ -31,6 +31,9 @@ spec:
               value: https://ntfy.home.vrtexe.com
             - name: NTFY_LISTEN_HTTP
               value: ":8080"
+            # Wakes iPhones through Apple push; sends the message ID and a hash of the topic URL, not the text
+            - name: NTFY_UPSTREAM_BASE_URL
+              value: https://ntfy.sh
             - name: NTFY_BEHIND_PROXY
               value: "true"
           ports:
