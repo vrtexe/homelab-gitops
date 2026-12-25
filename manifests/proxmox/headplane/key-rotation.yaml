@@ -1,0 +1,266 @@
+# Gives Headplane a new Headscale API key every 30 days. A key is valid for 90, so failed runs have time.
+# Empty on purpose: the job fills it, and Argo CD leaves fields alone that are not in Git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: headplane-api-key
+  namespace: headplane
+type: Opaque
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: headplane-key
+  namespace: headplane
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: headplane-key
+  namespace: headplane
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["headplane-api-key"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["headplane"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: headplane-key
+  namespace: headplane
+subjects:
+  - kind: ServiceAccount
+    name: headplane-key
+    namespace: headplane
+roleRef:
+  kind: Role
+  name: headplane-key
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headplane-key
+  namespace: headplane
+data:
+  rotate.mjs: |
+    // Never log a key or an answer: only the status of a failed request.
+    // Every run repeats all steps that are not done yet, so a run may stop anywhere.
+    import { readFileSync } from "node:fs";
+
+    const { HEADSCALE_URL, FIRST_KEY } = process.env;
+    const DAY = 24 * 3600_000;
+    const NAME = "HEADPLANE_HEADSCALE__API_KEY";
+    const RUNNING = "homelab/api-key-id";
+    const SECRET = "/api/v1/namespaces/headplane/secrets/headplane-api-key";
+    const DEPLOYMENT = "/apis/apps/v1/namespaces/headplane/deployments/headplane";
+    const token = readFileSync("/var/run/secrets/kubernetes.io/serviceaccount/token", "utf8");
+
+    async function request(what, method, url, bearer, body, type = "application/json") {
+      let status, answer;
+      try {
+        const res = await fetch(url, {
+          method, body: body && JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(15_000),
+          headers: { authorization: `Bearer ${bearer}`, ...(body && { "content-type": type }) },
+        });
+        status = res.status;
+        answer = await res.json().catch(() => undefined);
+      } catch {
+        throw new Error(`${what}: no answer`);
+      }
+      if (status !== 200 || !answer) throw new Error(`${what}: refused with status ${status}`);
+      return answer;
+    }
+    const kubernetes = (what, method, path, body) =>
+      request(what, method, `https://kubernetes.default.svc${path}`, token, body, "application/merge-patch+json");
+    const headscale = (what, method, path, key, body) =>
+      request(what, method, `${HEADSCALE_URL}/api/v1/apikey${path}`, key, body);
+
+    // Headscale shows a key only as "<start of the key>***"
+    const find = (keys, key) => keys.find(({ prefix }) => key?.startsWith(prefix.replaceAll("*", "")));
+
+    // Also proves that Headscale accepts the key
+    async function inspect(what, key) {
+      const { apiKeys } = await headscale(what, "GET", "", key);
+      const own = find(apiKeys, key);
+      if (!own) throw new Error(`${what}: not in the list of keys`);
+      return { key, own, all: apiKeys };
+    }
+
+    // Headscale keys have no name. This job's keys end exactly at midnight, which marks them as its own
+    const isOurs = ({ expiration }) => Date.parse(expiration) % DAY === 0;
+
+    async function currentKey(stored) {
+      if (stored) {
+        try {
+          return await inspect("stored key", stored);
+        } catch (e) {
+          console.log(`${e.message}, trying the key from OpenBao`);
+        }
+      }
+      return inspect("key from OpenBao", FIRST_KEY);
+    }
+
+    async function rotate(current, resourceVersion) {
+      const expiration = new Date((Math.floor(Date.now() / DAY) + 90) * DAY).toISOString();
+      const { apiKey } = await headscale("creating a key", "POST", "", current.key, { expiration });
+      const next = await inspect("new key", apiKey);
+      // Refused if another run changed the Secret since this one read it
+      await kubernetes("storing the new key", "PATCH", SECRET,
+        { metadata: { resourceVersion }, data: { [NAME]: Buffer.from(apiKey).toString("base64") } });
+      console.log(`stored the new key ${next.own.id}`);
+      return next;
+    }
+
+    async function restartHeadplane(id) {
+      const template = { metadata: { annotations: { [RUNNING]: id } } };
+      let deployment = await kubernetes("reading Headplane", "GET", DEPLOYMENT);
+      if (deployment.spec.template.metadata.annotations?.[RUNNING] !== id) {
+        deployment = await kubernetes("restarting Headplane", "PATCH", DEPLOYMENT, { spec: { template } });
+        console.log(`restarted Headplane with the key ${id}`);
+      }
+      const isReady = ({ metadata, status }) => status.observedGeneration >= metadata.generation &&
+        status.replicas === 1 && status.updatedReplicas === 1 && status.availableReplicas === 1;
+      for (const end = Date.now() + 5 * 60_000; !isReady(deployment);) {
+        if (Date.now() > end) throw new Error("Headplane does not become ready, the old key stays valid");
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        deployment = await kubernetes("reading Headplane", "GET", DEPLOYMENT);
+      }
+    }
+
+    async function expireOthers({ key, own }) {
+      const { all } = await inspect("stored key", key);
+      const first = find(all, FIRST_KEY);
+      for (const other of all) {
+        const isOld = (isOurs(other) || other === first) && Date.parse(other.expiration) > Date.now();
+        // A younger key may belong to a run that has not stored it yet
+        if (other.id === own.id || !isOld || Date.now() - Date.parse(other.createdAt) < 3600_000) continue;
+        await headscale(`expiring the key ${other.id}`, "POST", "/expire", key, { id: other.id });
+        console.log(`expired the key ${other.id}`);
+      }
+    }
+
+    try {
+      const { data, metadata } = await kubernetes("reading the Secret", "GET", SECRET);
+      const stored = data?.[NAME] && Buffer.from(data[NAME], "base64").toString();
+      let current = await currentKey(stored);
+      const daysLeft = (Date.parse(current.own.expiration) - Date.now()) / DAY;
+      if (current.key !== stored || !isOurs(current.own) || daysLeft < 60) {
+        current = await rotate(current, metadata.resourceVersion);
+      }
+      await restartHeadplane(current.own.id);
+      await expireOthers(current);
+      // Gatus looks for this line
+      console.log(`rotation ok, the key ${current.own.id} is valid until ${current.own.expiration}`);
+    } catch (e) {
+      console.log(`rotation failed: ${e.message}`);
+      process.exitCode = 1;
+    }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: headplane-key
+  namespace: headplane
+spec:
+  # Most runs only check. A key becomes due at midnight UTC, so the run at 02:20 replaces it
+  schedule: "20 2-23/6 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # The next run is the retry
+      backoffLimit: 0
+      # Shorter than the hour for which the script leaves unknown new keys alone
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app: headplane-key
+        spec:
+          restartPolicy: Never
+          serviceAccountName: headplane-key
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rotate
+              image: docker.io/library/node:24.24.0-alpine3.24
+              command: [node, /app/rotate.mjs]
+              env:
+                - name: HEADSCALE_URL
+                  value: https://headscale.cloud.vrtexe.com
+                - name: FIRST_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: headplane-first-key
+                      key: HEADPLANE_HEADSCALE__API_KEY
+                - name: NODE_EXTRA_CA_CERTS
+                  value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: headplane-key
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: headplane-key
+  namespace: headplane
+spec:
+  endpointSelector:
+    matchLabels:
+      app: headplane-key
+  # Nothing may connect to the job
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # Headscale on the Oracle cluster
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

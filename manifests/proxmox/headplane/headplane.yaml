@@ -57,11 +57,11 @@ spec:
           kind: Password
           name: headplane
 ---
-# Full control of the VPN. Expires after a year; Headplane reads a new one only when it starts
+# Full control of the VPN. Only for the first start: key-rotation.yaml replaces this key and expires it
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: headplane-headscale
+  name: headplane-first-key
   namespace: headplane
 spec:
   refreshInterval: 1h
@@ -69,11 +69,11 @@ spec:
     name: openbao
     kind: ClusterSecretStore
   target:
-    name: headplane-headscale
+    name: headplane-first-key
     creationPolicy: Owner
     deletionPolicy: Retain
   data:
-    - secretKey: api-key
+    - secretKey: HEADPLANE_HEADSCALE__API_KEY
       remoteRef:
         key: headscale/headplane
         property: api_key
@@ -109,6 +109,12 @@ spec:
       containers:
         - name: headplane
           image: ghcr.io/tale/headplane:0.8.3
+          # HEADPLANE_HEADSCALE__API_KEY. The last one wins, and it is empty until the first rotation
+          envFrom:
+            - secretRef:
+                name: headplane-first-key
+            - secretRef:
+                name: headplane-api-key
           env:
             - name: HEADPLANE_SERVER__BASE_URL
               value: https://vpn.home.vrtexe.com
@@ -119,11 +125,6 @@ spec:
                   key: cookie-secret
             - name: HEADPLANE_HEADSCALE__URL
               value: https://headscale.cloud.vrtexe.com
-            - name: HEADPLANE_HEADSCALE__API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: headplane-headscale
-                  key: api-key
             - name: HEADPLANE_OIDC__ISSUER
               value: https://auth.cloud.vrtexe.com/realms/homelab
             - name: HEADPLANE_OIDC__CLIENT_ID
