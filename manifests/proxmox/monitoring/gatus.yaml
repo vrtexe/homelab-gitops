@@ -176,6 +176,72 @@ data:
         alerts:
           - type: ntfy
             description: "A container started three or more times within an hour."
+      # Both nodes write a line at least every two minutes. Without this check, a collector
+      # that stopped would leave the two checks below green
+      - name: logs
+        group: nodes
+        url: &logs http://victoria-logs.observability.svc:9428/select/logsql/stats_query
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=_time:15m
+          | stats count() if (kubernetes.pod_node_name:=vm-control-plane-1) "vm-control-plane-1",
+          count() if (kubernetes.pod_node_name:=vm-node-1) "vm-node-1"
+          | filter "vm-control-plane-1":=0 or "vm-node-1":=0
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "No logs from the node with the value 0 for 15 minutes, or VictoriaLogs does not answer."
+      # Container logs alone keep the check above green, but the two checks below read node logs
+      - name: node-logs
+        group: nodes
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=_time:3h {file!=""}
+          | stats count() if (kubernetes.pod_node_name:=vm-control-plane-1) "vm-control-plane-1",
+          count() if (kubernetes.pod_node_name:=vm-node-1) "vm-node-1"
+          | filter "vm-control-plane-1":=0 or "vm-node-1":=0
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "No kernel, kubelet or etcd log from the node with the value 0 for three hours."
+      - name: out-of-memory
+        group: nodes
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 2m
+        # A new collector reads old kernel lines again, so the time inside the line counts
+        body: >-
+          query=_time:1h {file="/var/log/kernel.log"} ("Killed process" or "Sending SIGKILL to cgroup")
+          | extract "[<at>]" | math now() - at as age | filter age:<1h
+          | extract "Killed process <_> (<killed>)"
+          | extract if (killed:"") "/sys/fs/cgroup/<killed>\""
+          | stats by (kubernetes.pod_node_name, killed) count() kills | sort by (kills desc) | limit 5
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "The kernel or Talos killed something for lack of memory in the last hour. The answer names the program or the ID of the pod."
+      # The check "restarts" cannot see a container that fails faster than it asks
+      - name: crash-loops
+        group: nodes
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=_time:15m {file="/var/log/kubelet.log"} err:"restarting failed"
+          | extract "back-off <delay> restarting failed container=<container> pod=<pod>(" from err
+          | filter delay:in(40s,1m20s,2m40s,5m0s)
+          | stats by (kubernetes.pod_node_name, pod, container) count() lines | sort by (lines desc) | limit 5
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "A container failed at least three times in a row."
 
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.

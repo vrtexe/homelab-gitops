@@ -108,6 +108,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: log-collector
             app.kubernetes.io/name: vlagent
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app: gatus
       toPorts:
         - ports:
             - port: "9428"
