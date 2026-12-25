@@ -45,6 +45,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: vaultwarden
+        group: home
+        url: https://vaultwarden.home.vrtexe.com/alive
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
