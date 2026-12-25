@@ -340,3 +340,47 @@ spec:
       - groups
   providerConfigRef:
     name: default
+---
+# Built-in Keycloak client and role. Observe only: Crossplane must never change them.
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: realm-management
+spec:
+  managementPolicies: ["Observe"]
+  forProvider:
+    clientId: realm-management
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: role.keycloak.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  name: realm-admin
+spec:
+  managementPolicies: ["Observe"]
+  forProvider:
+    name: realm-admin
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: realm-management
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Roles
+metadata:
+  name: homelab-admins
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    groupIdRef:
+      name: homelab-admins
+    roleIdsRefs:
+      - name: realm-admin
+  providerConfigRef:
+    name: default
