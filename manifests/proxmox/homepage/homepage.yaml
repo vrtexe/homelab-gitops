@@ -82,6 +82,12 @@ data:
         - Gatus:
             href: https://status.home.vrtexe.com
             description: Status of all services
+        - Grafana:
+            href: https://grafana.home.vrtexe.com
+            description: Memory, CPU and restarts
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_grafana/health/badge.shields
         - Argo CD:
             href: https://argocd.home.vrtexe.com
             description: Deployments
