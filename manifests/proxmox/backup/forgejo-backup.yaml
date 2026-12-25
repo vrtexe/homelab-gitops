@@ -44,6 +44,8 @@ spec:
                 - |
                   sqlite3 -readonly -cmd ".timeout 60000" /data/forgejo.db ".backup /backup/forgejo.db"
                   [ "$(sqlite3 /backup/forgejo.db 'PRAGMA integrity_check')" = ok ]
+                  # repo-archive is not in the backup, and Forgejo answers 500 for an archive it has only in the database
+                  sqlite3 /backup/forgejo.db 'DELETE FROM repo_archiver'
                   gzip /backup/forgejo.db
                   tar -czf /backup/files.tar.gz -C /data \
                     --exclude './forgejo.db*' --exclude ./lost+found --exclude ./tmp \
@@ -71,7 +73,10 @@ spec:
                 - sh
                 - -euc
                 - |
-                  rclone copy /backup "s3:homelab-backups/forgejo/$(date -u +%Y%m%dT%H%M%SZ)" -v
+                  dest="s3:homelab-backups/forgejo/$(date -u +%Y%m%dT%H%M%SZ)"
+                  rclone copy /backup/forgejo.db.gz "$dest" -v
+                  # Last and on its own: the monitoring takes this file as proof of a complete backup
+                  rclone copy /backup/files.tar.gz "$dest" -v
                   # Runs only after a good upload, so a broken job never expires the last backups
                   rclone delete s3:homelab-backups/forgejo --min-age 30d -v
               env:
