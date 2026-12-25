@@ -10,9 +10,8 @@ spec:
   deletionPolicy: Orphan
   forProvider:
     realm: master
-    # An update clears these three when they are left out
+    # An update clears these two when they are left out
     displayName: Keycloak
-    displayNameHtml: <div class="kc-logo-text"><span>Keycloak</span></div>
     defaultSignatureAlgorithm: RS256
     loginTheme: shoreline
     accountTheme: shoreline
