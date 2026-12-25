@@ -9,6 +9,7 @@ data:
       ntfy:
         url: http://ntfy
         topic: homelab-alerts
+        token: ${NTFY_TOKEN}
         click: https://status.home.vrtexe.com
         default-alert:
           failure-threshold: 3
@@ -146,6 +147,11 @@ spec:
                 secretKeyRef:
                   name: backup-check-token
                   key: token
+            - name: NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-auth
+                  key: gatus_token
           ports:
             - name: http
               containerPort: 8080

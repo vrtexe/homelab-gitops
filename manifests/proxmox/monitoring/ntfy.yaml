@@ -1,3 +1,28 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ntfy-auth
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: ntfy-auth
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  # The readable phone password stays in OpenBao; ntfy needs only its hash
+  data:
+    - secretKey: phone_password_hash
+      remoteRef:
+        key: monitoring/ntfy
+        property: phone_password_hash
+    - secretKey: gatus_token
+      remoteRef:
+        key: monitoring/ntfy
+        property: gatus_token
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,6 +61,28 @@ spec:
               value: https://ntfy.sh
             - name: NTFY_BEHIND_PROXY
               value: "true"
+            # Users, access and tokens are written again at every start, so the file may be lost
+            - name: NTFY_AUTH_FILE
+              value: /var/lib/ntfy/user.db
+            - name: NTFY_AUTH_DEFAULT_ACCESS
+              value: deny-all
+            - name: PHONE_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-auth
+                  key: phone_password_hash
+            - name: GATUS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-auth
+                  key: gatus_token
+            # The hash of gatus is a placeholder that no known password matches: it logs in by token only
+            - name: NTFY_AUTH_USERS
+              value: "phone:$(PHONE_PASSWORD_HASH):user,gatus:$2a$10$.....................................................:user"
+            - name: NTFY_AUTH_ACCESS
+              value: "phone:homelab-alerts:read-only,gatus:homelab-alerts:write-only"
+            - name: NTFY_AUTH_TOKENS
+              value: "gatus:$(GATUS_TOKEN)"
           ports:
             - name: http
               containerPort: 8080
@@ -55,6 +102,12 @@ spec:
               memory: 48Mi
             limits:
               memory: 128Mi
+          volumeMounts:
+            - name: auth
+              mountPath: /var/lib/ntfy
+      volumes:
+        - name: auth
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
