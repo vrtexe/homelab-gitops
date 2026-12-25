@@ -1,0 +1,94 @@
+# Pull mirrors in Forgejo, so that the nightly Forgejo backup also holds the repositories from GitHub.
+# To mirror one more public repository, add its name in mirror.sh. Removing a name keeps the mirror.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: github-mirrors
+  namespace: forgejo
+data:
+  mirror.sh: |
+    set -eu
+    api() { curl -sS --max-time 120 -u "$FORGEJO_USER:$FORGEJO_PASSWORD" "$@"; }
+    mirror() {
+      repo="$FORGEJO_URL/api/v1/repos/$FORGEJO_USER/$1"
+      # After a failed clone Forgejo keeps an empty repository, which never syncs and blocks the next try
+      if api "$repo" | grep '"empty":true' | grep -q '"mirror":true'; then api -X DELETE "$repo"; fi
+      code=$(api -o /tmp/answer -w '%{http_code}' -H 'Content-Type: application/json' \
+        -d "{\"clone_addr\": \"https://github.com/vrtexe/$1.git\", \"repo_name\": \"$1\", \"service\": \"git\", \"mirror\": true}" \
+        "$FORGEJO_URL/api/v1/repos/migrate")
+      case $code in
+        201) echo "$1: created" ;;
+        409) echo "$1: exists" ;;
+        *) echo "$1: HTTP $code: $(cat /tmp/answer)"; exit 1 ;;
+      esac
+    }
+    mirror homelab-gitops
+    mirror home-lab-infrastructure
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: github-mirrors
+  namespace: forgejo
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: github-mirrors
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mirror
+          image: docker.io/curlimages/curl:8.24.0
+          command: [sh, /config/mirror.sh]
+          env:
+            # Through the gateway, because the network policy of Forgejo admits only Envoy
+            - name: FORGEJO_URL
+              value: https://git.home.vrtexe.com
+            - name: FORGEJO_USER
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-admin
+                  key: username
+            - name: FORGEJO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-admin
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: github-mirrors
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Mi
