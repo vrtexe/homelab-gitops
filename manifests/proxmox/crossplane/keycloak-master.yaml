@@ -1,0 +1,13 @@
+# Built-in realm, never created or deleted from here
+apiVersion: realm.keycloak.crossplane.io/v1alpha2
+kind: Realm
+metadata:
+  name: master
+  annotations:
+    crossplane.io/external-name: master
+spec:
+  managementPolicies: ["Observe"]
+  forProvider:
+    realm: master
+  providerConfigRef:
+    name: default
