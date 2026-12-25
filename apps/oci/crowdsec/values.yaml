@@ -33,6 +33,80 @@ lapi:
     limits:
       memory: 384Mi
 
+config:
+  parsers:
+    s02-enrich:
+      homelab-whitelist.yaml: |
+        # Remembers every address that obtained a token from the master realm, which only
+        # administrators and Crossplane can. This follows the home address without naming it.
+        name: homelab/admin-address
+        description: "Remember addresses with a valid Keycloak administrator login"
+        filter: |
+          evt.Meta.service == 'http' && evt.Meta.http_verb == 'POST' && evt.Meta.http_status == '200' &&
+          evt.Unmarshaled.envoy.route_name startsWith 'httproute/keycloak/keycloak/' &&
+          evt.Unmarshaled.envoy["x-envoy-origin-path"] == '/realms/master/protocol/openid-connect/token'
+        statics:
+          - meta: admin_login
+            value: "true"
+        stash:
+          - name: admin_addresses
+            key: evt.Meta.source_ip
+            value: "'1'"
+            ttl: 1h
+            size: 100
+            strategy: LRU
+        ---
+        name: homelab/whitelist
+        description: "Ignore administrator addresses and requests that the bouncer refused"
+        filter: "evt.Meta.service == 'http'"
+        whitelist:
+          reason: "administrator address, or already refused by the bouncer"
+          expression:
+            - "GetFromStash('admin_addresses', evt.Meta.source_ip) == '1'"
+            # Otherwise the refused requests of a banned client renew its ban for ever.
+            - "evt.Unmarshaled.envoy.response_code_details == 'ext_authz_denied'"
+            # Failed logins of Crossplane must not ban the home. rule/1 is the rule "admin" of the
+            # route keycloak, where Envoy refuses everyone without the key that only the home has.
+            - >-
+              evt.Unmarshaled.envoy.route_name startsWith 'httproute/keycloak/keycloak/rule/1/' &&
+              evt.Unmarshaled.envoy["x-envoy-origin-path"] startsWith '/realms/master/protocol/openid-connect/token'
+  scenarios:
+    keycloak-login.yaml: |
+      # Keycloak locks one account; this bans an address that tries many. The login page answers
+      # 200 to a wrong password, but also to a right one when it then asks for a one-time code.
+      # Refused tokens answer 400 or 401. Their path is not checked, as it has many spellings.
+      type: leaky
+      name: homelab/keycloak-login
+      description: "Detect password guessing against Keycloak"
+      filter: |
+        evt.Meta.service == 'http' && evt.Meta.http_verb == 'POST' &&
+        evt.Unmarshaled.envoy.route_name startsWith 'httproute/keycloak/keycloak/' && (
+          evt.Meta.http_status in ['400', '401'] ||
+          (evt.Meta.http_status == '200' && evt.Parsed.request contains 'authenticate')
+        )
+      groupby: evt.Meta.source_ip
+      capacity: 10
+      leakspeed: 60s
+      blackhole: 1m
+      labels:
+        service: keycloak
+        confidence: 3
+        spoofable: 0
+        classification:
+          - attack.T1110
+        behavior: "http:bruteforce"
+        label: "Keycloak password guessing"
+        remediation: true
+
+  # Watch only: detections are recorded and marked as simulated, and the bouncer does not get them.
+  simulation.yaml: |
+    simulation: true
+
+  agent_config.yaml.local: |
+    # Commit of crowdsecurity/hub, branch v1.8.2. Set a new one together with the chart version.
+    cscli:
+      hub_branch: 0943e6ea83cf52032bdd41b79f4bdb70ca72368c
+
 agent:
   enabled: true
   acquisition:
@@ -41,7 +115,10 @@ agent:
       program: envoy
   env:
     - name: COLLECTIONS
-      value: "crowdsecurity/http-cve crowdsecurity/base-http-scenarios"
+      value: "yanis-kouidri/envoy"
+    # Normal use of the Keycloak administration (its paths start with /admin) can trigger these.
+    - name: DISABLE_SCENARIOS
+      value: "crowdsecurity/http-crawl-non_statics crowdsecurity/http-admin-interface-probing"
   resources:
     requests:
       cpu: 10m
