@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ntfy
+  template:
+    metadata:
+      labels:
+        app: ntfy
+    spec:
+      automountServiceAccountToken: false
+      # Service links would inject NTFY_* variables, the prefix ntfy reads its settings from
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ntfy
+          image: docker.io/binwiederhier/ntfy:v2.39.0
+          args: [serve]
+          env:
+            - name: NTFY_BASE_URL
+              value: https://ntfy.home.vrtexe.com
+            - name: NTFY_LISTEN_HTTP
+              value: ":8080"
+            - name: NTFY_BEHIND_PROXY
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: monitoring
+spec:
+  selector:
+    app: ntfy
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - ntfy.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: ntfy
+          port: 80
+      # Subscriptions are endless responses; Envoy cuts a response after 15s by default
+      timeouts:
+        request: 0s

@@ -1,0 +1,207 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gatus-config
+  namespace: monitoring
+data:
+  config.yaml: |
+    alerting:
+      ntfy:
+        url: http://ntfy
+        topic: homelab-alerts
+        click: https://status.home.vrtexe.com
+        default-alert:
+          failure-threshold: 3
+          success-threshold: 2
+          send-on-resolved: true
+          minimum-reminder-interval: 24h
+
+    # Checked through their host names, so the gateway and the certificate are tested too.
+    # cert-manager renews 30 days before expiry, so 10 days left means that renewal is failing.
+    endpoints:
+      - name: argocd
+        group: home
+        url: https://argocd.home.vrtexe.com/healthz
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: &alerts
+          - type: ntfy
+      - name: forgejo
+        group: home
+        url: https://git.home.vrtexe.com/api/healthz
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].status == pass"
+        alerts: *alerts
+      - name: openbao
+        group: home
+        # Answers 503 while sealed
+        url: https://vault.home.vrtexe.com/v1/sys/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
+      - name: proxmox
+        group: home
+        url: https://proxmox.home.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
+      - name: keycloak
+        group: cloud
+        url: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].issuer == https://auth.cloud.vrtexe.com/realms/homelab"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+      - name: headscale
+        group: cloud
+        url: https://headscale.cloud.vrtexe.com/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].status == pass"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+      - name: demo
+        group: cloud
+        url: https://demo.cloud.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          # An Anubis challenge page also answers 200
+          - "[BODY] == pat(*Hello from Proxmox*)"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+
+    # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
+    # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
+    external-endpoints:
+      - name: openbao
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: &heartbeat
+          interval: 90m
+        alerts: &backup-alerts
+          - type: ntfy
+            failure-threshold: 1
+            success-threshold: 1
+            description: "The status page shows whether the backup is missing, too old, or was not checked."
+      - name: forgejo
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: headscale
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: keycloak-base
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: keycloak-wal
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gatus
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gatus
+  template:
+    metadata:
+      labels:
+        app: gatus
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gatus
+          image: ghcr.io/twin/gatus:v5.38.0
+          env:
+            - name: BACKUP_CHECK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backup-check-token
+                  key: token
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            # No subPath: Gatus reloads the file when the ConfigMap changes
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: gatus-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gatus
+  namespace: monitoring
+spec:
+  selector:
+    app: gatus
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gatus
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - status.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: gatus
+          port: 80

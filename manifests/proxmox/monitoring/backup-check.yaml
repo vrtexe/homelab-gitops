@@ -1,0 +1,163 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: backup-check-token
+  namespace: monitoring
+spec:
+  length: 40
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-check-token
+  namespace: monitoring
+spec:
+  # Gatus reads the token only at start, so it must not rotate
+  refreshPolicy: CreatedOnce
+  target:
+    name: backup-check-token
+    creationPolicy: Owner
+    template:
+      data:
+        token: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: backup-check-token
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-s3
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: backup-s3
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: AWS_ACCESS_KEY_ID
+      remoteRef:
+        key: backup/s3
+        property: access_key_id
+    - secretKey: AWS_SECRET_ACCESS_KEY
+      remoteRef:
+        key: backup/s3
+        property: secret_access_key
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-check
+  namespace: monitoring
+spec:
+  schedule: "50 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1500
+      template:
+        metadata:
+          labels:
+            app: backup-check
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              image: docker.io/rclone/rclone:1.76.0
+              command:
+                - sh
+                - -uc
+                - |
+                  exit_code=0
+                  # check <name in Gatus> <prefix> <max age> <object that proves a complete backup>
+                  check() {
+                    # Without --use-server-modtime rclone sends one extra request per object.
+                    # Without the trailing slash it takes a refused prefix for a file.
+                    if found=$(rclone lsf -R --files-only --fast-list --use-server-modtime \
+                      --min-size 1B --max-age "$3" --include "$4" "$BUCKET/$2/"); then
+                      if [ -n "$found" ]; then
+                        result="success=true"
+                      else
+                        result="success=false&error=no+$4+newer+than+$3+in+$2"
+                      fi
+                    else
+                      result="success=false&error=cannot+list+$2"
+                    fi
+                    echo "$1: $result"
+                    wget -q -O /dev/null -T 10 --header "Authorization: Bearer $BACKUP_CHECK_TOKEN" \
+                      --post-data "" "$GATUS_URL/api/v1/endpoints/backups_$1/external?$result" || exit_code=1
+                  }
+                  # Rides out a short outage, and leaves the list of prefixes in the log
+                  for attempt in 1 2 3; do
+                    rclone lsf "$BUCKET" && break
+                    sleep 60
+                  done
+                  check openbao openbao 8h '*'
+                  check forgejo forgejo 26h files.tar.gz
+                  check headscale headscale 26h db.sqlite
+                  # Not backup.info: Barman also uploads it when a backup starts or fails
+                  check keycloak-base cnpg/pg-shared/base 26h 'data*.tar.gz'
+                  check keycloak-wal cnpg/pg-shared/wals 2h '*'
+                  exit $exit_code
+              env:
+                - name: BUCKET
+                  value: s3:homelab-backups
+                - name: GATUS_URL
+                  value: http://gatus
+                - name: BACKUP_CHECK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-check-token
+                      key: token
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                # The defaults keep trying an unreachable endpoint for minutes per call
+                - name: RCLONE_LOW_LEVEL_RETRIES
+                  value: "3"
+                - name: RCLONE_CONTIMEOUT
+                  value: 10s
+                - name: RCLONE_CONFIG_S3_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_CONFIG_S3_REGION
+                  value: eu-frankfurt-1
+                - name: RCLONE_CONFIG_S3_ENDPOINT
+                  value: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+              envFrom:
+                - secretRef:
+                    name: backup-s3
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
