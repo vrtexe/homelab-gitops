@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-backup
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vrtexe/homelab-gitops.git
+    targetRevision: HEAD
+    path: manifests/proxmox/backup
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: forgejo
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

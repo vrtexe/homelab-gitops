@@ -3,11 +3,13 @@ kind: Bucket
 metadata:
   name: homelab-backups
 spec:
+  deletionPolicy: Orphan
   forProvider:
     compartmentId: ocid1.tenancy.oc1..aaaaaaaajpdqelyzpyxtc2dxj5k4jy7lnog65szdesxo34n4yenbiw2bxnra
     namespace: fr6i4eqg7opa
     name: homelab-backups
     accessType: NoPublicAccess
     storageTier: Standard
+    versioning: Enabled
   providerConfigRef:
     name: default

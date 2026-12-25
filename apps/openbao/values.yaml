@@ -97,6 +97,23 @@ server:
             }
           }
 
+          request "snapshot" {
+            operation = "update"
+            path      = "sys/policies/acl/snapshot"
+            data = {
+              policy = "path \"sys/storage/raft/snapshot\" {\n  capabilities = [\"read\"]\n}\n"
+            }
+          }
+
+          # On an empty volume nobody can log in, so restoring a snapshot needs this one permission
+          request "restore" {
+            operation = "update"
+            path      = "sys/policies/acl/restore"
+            data = {
+              policy = "path \"sys/storage/raft/snapshot-force\" {\n  capabilities = [\"update\"]\n}\n"
+            }
+          }
+
           request "homelab-admin" {
             operation = "update"
             path      = "sys/policies/acl/homelab-admin"
@@ -133,4 +150,47 @@ server:
               token_ttl                        = "1h"
             }
           }
+
+          request "create-snapshot-role" {
+            operation = "update"
+            path      = "auth/kubernetes/role/snapshot"
+            data = {
+              bound_service_account_names      = ["openbao-snapshot"]
+              bound_service_account_namespaces = ["openbao"]
+              token_policies                   = ["snapshot"]
+              token_ttl                        = "10m"
+            }
+          }
+
+          # No manifest creates this ServiceAccount; it exists only during a restore
+          request "create-restore-role" {
+            operation = "update"
+            path      = "auth/kubernetes/role/restore"
+            data = {
+              bound_service_account_names      = ["openbao-restore"]
+              bound_service_account_namespaces = ["openbao"]
+              token_policies                   = ["restore"]
+              token_ttl                        = "10m"
+            }
+          }
         }
+
+snapshotAgent:
+  enabled: true
+  schedule: "15 */6 * * *"
+  # Keeps the failed pod, and so its log
+  restartPolicy: Never
+  s3CredentialsSecret: backup-s3
+  config:
+    s3Host: fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+    s3Bucket: homelab-backups
+    # s3cmd refuses the upload without the trailing slash
+    s3Uri: s3://homelab-backups/openbao/
+    s3ExpireDays: "30"
+    s3cmdExtraFlag: "--region=eu-frankfurt-1"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

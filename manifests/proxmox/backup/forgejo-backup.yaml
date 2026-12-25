@@ -1,0 +1,107 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-backup
+  namespace: forgejo
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: forgejo-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # No fsGroup: kubelet would rewrite ownership and modes on the live volume
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # The volume is ReadWriteOnce
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: forgejo
+          initContainers:
+            # The database goes first, so every file it refers to is already on disk
+            - name: dump
+              image: docker.io/alpine/sqlite:3.54.1
+              command:
+                - sh
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  sqlite3 -readonly -cmd ".timeout 60000" /data/forgejo.db ".backup /backup/forgejo.db"
+                  [ "$(sqlite3 /backup/forgejo.db 'PRAGMA integrity_check')" = ok ]
+                  gzip /backup/forgejo.db
+                  tar -czf /backup/files.tar.gz -C /data \
+                    --exclude './forgejo.db*' --exclude ./lost+found --exclude ./tmp \
+                    --exclude ./queues --exclude ./indexers --exclude ./repo-archive .
+              securityContext: &containerSecurityContext
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources: &resources
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: docker.io/rclone/rclone:1.76.0
+              command:
+                - sh
+                - -euc
+                - |
+                  rclone copy /backup "s3:homelab-backups/forgejo/$(date -u +%Y%m%dT%H%M%SZ)" -v
+                  # Runs only after a good upload, so a broken job never expires the last backups
+                  rclone delete s3:homelab-backups/forgejo --min-age 30d -v
+              env:
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: RCLONE_CONFIG_S3_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_CONFIG_S3_REGION
+                  value: eu-frankfurt-1
+                - name: RCLONE_CONFIG_S3_ENDPOINT
+                  value: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+                - name: RCLONE_CONFIG_S3_NO_CHECK_BUCKET
+                  value: "true"
+              envFrom:
+                - secretRef:
+                    name: backup-s3
+              securityContext: *containerSecurityContext
+              resources: *resources
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: gitea-shared-storage
+            - name: backup
+              emptyDir:
+                sizeLimit: 12Gi
