@@ -38,6 +38,9 @@ spec:
       labels:
         app: frps
     spec:
+      # The tunnel's DNS name points at this node's public address
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
