@@ -136,6 +136,9 @@ spec:
                   key: client-secret
             - name: HEADPLANE_OIDC__USE_PKCE
               value: "true"
+            # Without the field, the login page forwards to Keycloak. If no key is valid, it does so in a loop
+            - name: HEADPLANE_OIDC__DISABLE_API_KEY_LOGIN
+              value: "true"
             # Only for the health check of Docker, and /tmp is read-only
             - name: HEADPLANE_LISTEN_FILE
               value: ""
