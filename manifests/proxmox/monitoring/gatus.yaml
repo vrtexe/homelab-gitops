@@ -84,6 +84,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: frp
+        group: home
+        # The web page of frps in the cloud, so it also fails when the tunnel is down
+        url: https://frp.home.vrtexe.com/healthz
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: grafana
         group: home
         url: https://grafana.home.vrtexe.com/api/health

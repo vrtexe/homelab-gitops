@@ -118,6 +118,12 @@ data:
             widget:
               <<: *health
               url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_headscale/health/badge.shields
+        - frp:
+            href: https://frp.home.vrtexe.com
+            description: Tunnels from home to the cloud
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_frp/health/badge.shields
     - More:
         - My account:
             href: https://auth.cloud.vrtexe.com/realms/homelab/account/
