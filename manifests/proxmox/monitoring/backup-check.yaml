@@ -105,12 +105,14 @@ spec:
                       result="success=false&error=cannot+list+$2"
                     fi
                     echo "$1: $result"
-                    wget -q -O /dev/null -T 10 --header "Authorization: Bearer $BACKUP_CHECK_TOKEN" \
-                      --post-data "" "$GATUS_URL/api/v1/endpoints/backups_$1/external?$result" || exit_code=1
+                    set -- wget -q -O /dev/null -T 10 --header "Authorization: Bearer $BACKUP_CHECK_TOKEN" \
+                      --post-data "" "$GATUS_URL/api/v1/endpoints/backups_$1/external?$result"
+                    # The job is not repeated, so a result that Gatus refuses once must not get lost
+                    "$@" || { sleep 15; "$@"; } || exit_code=1
                   }
-                  # Rides out a short outage, and leaves the list of prefixes in the log
+                  # Rides out a short outage of the bucket or Gatus, and leaves the list of prefixes in the log
                   for attempt in 1 2 3; do
-                    rclone lsf "$BUCKET" && break
+                    rclone lsf "$BUCKET" && wget -q -O /dev/null -T 10 "$GATUS_URL/health" && break
                     sleep 60
                   done
                   check openbao openbao 8h '*'
@@ -122,7 +124,9 @@ spec:
                   # Written only by a good run at 05:00, so a failed or missing one shows at 05:50
                   check google-drive google-drive 24h30m index.txt
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age
-                  exit $exit_code
+                  # Gatus cannot report its own failure. The token goes through the environment, out of the process list
+                  [ $exit_code = 0 ] || RCLONE_HEADER="Authorization: Bearer $NTFY_TOKEN" rclone copyurl --stdout \
+                    "http://ntfy/homelab-alerts/publish?title=backup-check&message=Gatus+does+not+accept+all+results,+so+alerts+may+be+missing." > /dev/null
               env:
                 - name: BUCKET
                   value: s3:homelab-backups
@@ -133,6 +137,11 @@ spec:
                     secretKeyRef:
                       name: backup-check-token
                       key: token
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: ntfy-auth
+                      key: gatus_token
                 - name: RCLONE_CONFIG
                   value: /tmp/rclone.conf
                 # The defaults keep trying an unreachable endpoint for minutes per call
