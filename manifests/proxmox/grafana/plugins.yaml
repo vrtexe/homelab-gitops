@@ -1,0 +1,122 @@
+# The data source for VictoriaLogs is not part of the Grafana image. This Job downloads it once per
+# version, so that Grafana itself never needs the internet. The volume holds nothing else. Old versions
+# (230 MB each) stay on it; when it is full, delete it and sync again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-plugins
+  namespace: grafana
+  annotations:
+    # Together with the Job, because the volume is created for the first pod that uses it
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: grafana-plugins
+  namespace: grafana
+  annotations:
+    # Before the Deployment: a failed download leaves the running Grafana as it is
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: grafana-plugins
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        runAsGroup: 472
+        fsGroup: 472
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: download
+          image: docker.io/curlimages/curl:8.24.0
+          command:
+            - sh
+            - -euc
+            - |
+              cd /plugins
+              if [ -d "$PLUGIN_VERSION" ]; then exit 0; fi
+              curl -fsSL --retry 5 --retry-all-errors --max-time 240 -o /tmp/plugin.tar.gz \
+                "https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/$PLUGIN_VERSION/victoriametrics-logs-datasource-$PLUGIN_VERSION.tar.gz"
+              echo "$PLUGIN_SHA256  /tmp/plugin.tar.gz" | sha256sum -c
+              mkdir -p "new-$PLUGIN_VERSION"
+              tar -xzf /tmp/plugin.tar.gz -C "new-$PLUGIN_VERSION"
+              # Last, so that a folder with a version is always complete
+              mv "new-$PLUGIN_VERSION" "$PLUGIN_VERSION"
+          env:
+            - name: PLUGIN_VERSION
+              value: v0.36.1
+            - name: PLUGIN_SHA256
+              value: df4348621321aa69f146c7d9583b740338eaef24a55f4fac9f9d1de03ee81cc8
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: plugins
+              mountPath: /plugins
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: plugins
+          persistentVolumeClaim:
+            claimName: grafana-plugins
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grafana-plugins
+  namespace: grafana
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  endpointSelector:
+    matchLabels:
+      app: grafana-plugins
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # GitHub. The checksum decides what is accepted
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

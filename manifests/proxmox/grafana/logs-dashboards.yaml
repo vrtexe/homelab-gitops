@@ -1,0 +1,260 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-logs-dashboards
+  namespace: grafana
+data:
+  logs.json: |
+    {
+     "uid": "logs",
+     "title": "Logs",
+     "description": "Search the logs of the home cluster",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "type": "custom",
+        "name": "source",
+        "label": "Source",
+        "query": "Containers : kubernetes.container_name:*, Nodes : file:*",
+        "options": [],
+        "current": {
+         "text": "Containers",
+         "value": "kubernetes.container_name:*"
+        }
+       },
+       {
+        "type": "query",
+        "name": "namespace",
+        "label": "Namespace",
+        "datasource": {
+         "type": "victoriametrics-logs-datasource",
+         "uid": "victoria-logs"
+        },
+        "definition": "kubernetes.pod_namespace",
+        "query": {
+         "refId": "namespace",
+         "type": "fieldValue",
+         "field": "kubernetes.pod_namespace",
+         "query": "kubernetes.container_name:*",
+         "limit": 500
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": "*",
+        "multi": false,
+        "current": {
+         "text": "All",
+         "value": "$__all"
+        }
+       },
+       {
+        "type": "query",
+        "name": "pod",
+        "label": "Pod",
+        "datasource": {
+         "type": "victoriametrics-logs-datasource",
+         "uid": "victoria-logs"
+        },
+        "definition": "kubernetes.pod_name",
+        "query": {
+         "refId": "pod",
+         "type": "fieldValue",
+         "field": "kubernetes.pod_name",
+         "query": "kubernetes.pod_namespace:$namespace",
+         "limit": 500
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": "*",
+        "multi": false,
+        "current": {
+         "text": "All",
+         "value": "$__all"
+        }
+       },
+       {
+        "type": "query",
+        "name": "container",
+        "label": "Container",
+        "datasource": {
+         "type": "victoriametrics-logs-datasource",
+         "uid": "victoria-logs"
+        },
+        "definition": "kubernetes.container_name",
+        "query": {
+         "refId": "container",
+         "type": "fieldValue",
+         "field": "kubernetes.container_name",
+         "query": "kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod",
+         "limit": 500
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": "*",
+        "multi": false,
+        "current": {
+         "text": "All",
+         "value": "$__all"
+        }
+       },
+       {
+        "type": "textbox",
+        "name": "text",
+        "label": "Text (regular expression)",
+        "query": "",
+        "current": {
+         "text": "",
+         "value": ""
+        }
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 1,
+       "type": "timeseries",
+       "title": "Lines over time",
+       "description": "By namespace, or by file for the nodes.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (file:*) \"<file>\" as kubernetes.pod_namespace | stats by (kubernetes.pod_namespace) count() Lines",
+         "legendFormat": "{{kubernetes.pod_namespace}}",
+         "queryType": "statsRange"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "noValue": "None",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 120
+      },
+      {
+       "id": 2,
+       "type": "logs",
+       "title": "Lines",
+       "description": "The newest 500 lines. Select a line to see all its fields.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 22
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (kubernetes.container_name:*) \"[<kubernetes.container_name>] <_msg>\" as _msg | format if (file:*) \"[<file>] <_msg>\" as _msg",
+         "maxLines": 500,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      }
+     ],
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ]
+    }

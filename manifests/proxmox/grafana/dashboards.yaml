@@ -1020,6 +1020,13 @@ data:
        "url": "/d/home",
        "icon": "dashboard",
        "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Logs",
+       "url": "/d/logs?${namespace:queryparam}&${pod:queryparam}",
+       "icon": "dashboard",
+       "keepTime": true
       }
      ],
      "annotations": {

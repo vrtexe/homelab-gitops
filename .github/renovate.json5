@@ -43,6 +43,17 @@
       datasourceTemplate: "github-release-attachments",
     },
     {
+      // The Job that downloads the plugin, and the folder that Grafana reads
+      customType: "regex",
+      managerFilePatterns: ["/^manifests/proxmox/grafana/.+\\.yaml$/"],
+      matchStrings: [
+        "- name: PLUGIN_VERSION\\s+value: (?<currentValue>\\S+)\\s+- name: PLUGIN_SHA256\\s+value: (?<currentDigest>[a-f0-9]{64})",
+        "value: /plugins/(?<currentValue>v\\S+)",
+      ],
+      depNameTemplate: "VictoriaMetrics/victorialogs-datasource",
+      datasourceTemplate: "github-release-attachments",
+    },
+    {
       customType: "regex",
       managerFilePatterns: ["/^apps/.+\\.yaml$/"],
       matchStrings: ["https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<currentValue>[^/\\s]+)/"],
@@ -189,6 +200,10 @@
     {
       matchDepNames: ["FiloSottile/age"],
       prHeader: "Merging puts this live within minutes. Check that AGE_SHA256 changed as well, because the backups stop on a wrong checksum.",
+    },
+    {
+      matchDepNames: ["VictoriaMetrics/victorialogs-datasource"],
+      prHeader: "Merging puts this live within minutes. Check that PLUGIN_SHA256 changed, and that plugins.yaml and grafana.yaml have the same version. Otherwise Grafana has no logs.",
     },
 
     // Reachable from the internet: first in line
