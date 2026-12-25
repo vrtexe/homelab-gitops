@@ -1,0 +1,234 @@
+# Keeps the OCI rules for ports 6443 and 50000 on the current public address of this connection.
+# The network security group comes from oracle/terraform; its rules belong to this job alone.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: home-address-oci
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: home-address-oci
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: OCI_KEY_ID
+      remoteRef:
+        key: oci/home-address
+        property: key_id
+    - secretKey: OCI_PRIVATE_KEY
+      remoteRef:
+        key: oci/home-address
+        property: private_key
+    - secretKey: OCI_NSG_ID
+      remoteRef:
+        key: oci/home-address
+        property: nsg_id
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-address
+  namespace: monitoring
+data:
+  update.mjs: |
+    // Never log or report an address: only the OCI rule may contain it.
+    import { createHash, sign } from "node:crypto";
+    import { BlockList, isIPv4 } from "node:net";
+
+    const { OCI_KEY_ID, OCI_PRIVATE_KEY, OCI_NSG_ID, OCI_ENDPOINT, ADDRESS_SOURCES,
+      GATUS_URL, GATUS_TOKEN, NTFY_URL, NTFY_TOKEN } = process.env;
+    const PORTS = [6443, 50000];
+
+    const notPublic = new BlockList();
+    for (const range of ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+      "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
+      "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"]) {
+      const [net, bits] = range.split("/");
+      notPublic.addSubnet(net, Number(bits));
+    }
+
+    async function request(what, url, options) {
+      try {
+        const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000), ...options });
+        return { ok: res.ok, status: res.status, text: await res.text() };
+      } catch {
+        throw new Error(`${what} is unreachable`);
+      }
+    }
+
+    async function publicAddress() {
+      const answers = await Promise.all(ADDRESS_SOURCES.split(" ").map(async (url) => {
+        const what = `address source ${new URL(url).host}`;
+        const { ok, status, text } = await request(what, url);
+        if (!ok) throw new Error(`${what} answered ${status}`);
+        const address = text.trim();
+        if (!isIPv4(address) || notPublic.check(address)) throw new Error(`${what} gave no public IPv4 address`);
+        return address;
+      }));
+      if (answers.length < 2 || new Set(answers).size !== 1) throw new Error("address sources do not agree");
+      return answers[0];
+    }
+
+    // https://docs.oracle.com/en-us/iaas/Content/API/Concepts/signingrequests.htm
+    async function oci(method, action, payload) {
+      const url = new URL(`/20160918/networkSecurityGroups/${OCI_NSG_ID}/${action}`, OCI_ENDPOINT);
+      const body = payload && JSON.stringify(payload);
+      const headers = { "x-date": new Date().toUTCString() };
+      const signed = {
+        "(request-target)": `${method.toLowerCase()} ${url.pathname}${url.search}`,
+        host: url.host,
+        "x-date": headers["x-date"],
+      };
+      if (body) {
+        headers["content-type"] = signed["content-type"] = "application/json";
+        headers["x-content-sha256"] = signed["x-content-sha256"] = createHash("sha256").update(body).digest("base64");
+        signed["content-length"] = Buffer.byteLength(body);
+      }
+      const text = Object.entries(signed).map(([name, value]) => `${name}: ${value}`).join("\n");
+      const signature = sign("sha256", Buffer.from(text), OCI_PRIVATE_KEY).toString("base64");
+      headers.authorization = `Signature version="1",keyId="${OCI_KEY_ID}",algorithm="rsa-sha256",` +
+        `headers="${Object.keys(signed).join(" ")}",signature="${signature}"`;
+
+      const res = await request("OCI API", url, { method, headers, body });
+      // The message of OCI can quote the rule, so only the status is passed on
+      if (!res.ok) throw new Error(`OCI API refused ${action} with ${res.status}`);
+      return res.text && JSON.parse(res.text);
+    }
+
+    const listRules = () => oci("GET", "securityRules?limit=1000");
+
+    async function updateRules(source) {
+      const matches = (rule, port) => rule.direction === "INGRESS" && rule.protocol === "6" && !rule.isStateless &&
+        rule.sourceType === "CIDR_BLOCK" && rule.source === source && !rule.tcpOptions?.sourcePortRange &&
+        rule.tcpOptions?.destinationPortRange?.min === port && rule.tcpOptions.destinationPortRange.max === port;
+
+      let rules = await listRules();
+      const missing = PORTS.filter((port) => !rules.some((rule) => matches(rule, port)));
+      if (missing.length) {
+        await oci("POST", "actions/addSecurityRules", {
+          securityRules: missing.map((port) => ({
+            direction: "INGRESS", protocol: "6", isStateless: false, sourceType: "CIDR_BLOCK", source,
+            tcpOptions: { destinationPortRange: { min: port, max: port } },
+            description: "Admin access from home, managed by the home-address job",
+          })),
+        });
+        rules = await listRules();
+      }
+
+      const current = PORTS.map((port) => rules.find((rule) => matches(rule, port)));
+      if (current.includes(undefined)) throw new Error("the new rules are not in place, the old ones are kept");
+      const stale = rules.filter((rule) => !current.includes(rule)).map((rule) => rule.id);
+      // OCI accepts 25 rules per call
+      for (let i = 0; i < stale.length; i += 25) {
+        await oci("POST", "actions/removeSecurityRules", { securityRuleIds: stale.slice(i, i + 25) });
+      }
+      return { added: missing.length, removed: stale.length };
+    }
+
+    async function post(what, url, token, body) {
+      const headers = token ? { authorization: `Bearer ${token}` } : {};
+      const { ok, status } = await request(what, url, { method: "POST", headers, body });
+      if (!ok) throw new Error(`${what} answered ${status}`);
+    }
+
+    let error = "";
+    try {
+      const { added, removed } = await updateRules(`${await publicAddress()}/32`);
+      console.log(`rules added: ${added}, removed: ${removed}`);
+      if (added || removed) {
+        await post("ntfy", NTFY_URL, NTFY_TOKEN,
+          "The home address changed or the OCI admin rules were edited. They now allow only the current address.");
+      }
+    } catch (e) {
+      error = e.message;
+      console.error(error);
+      process.exitCode = 1;
+    }
+    const result = new URLSearchParams({ success: String(!error), error });
+    await post("Gatus", `${GATUS_URL}/api/v1/endpoints/cloud_home-address/external?${result}`, GATUS_TOKEN)
+      .catch((e) => {
+        console.error(e.message);
+        process.exitCode = 1;
+      });
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: home-address
+  namespace: monitoring
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # The next run is the retry
+      backoffLimit: 0
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels:
+            app: home-address
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: update
+              image: docker.io/library/node:24.24.0-alpine3.24
+              command: [node, /app/update.mjs]
+              env:
+                - name: OCI_ENDPOINT
+                  value: https://iaas.eu-frankfurt-1.oraclecloud.com
+                # Two different operators; both must answer, and with the same address
+                - name: ADDRESS_SOURCES
+                  value: https://checkip.amazonaws.com https://ipv4.icanhazip.com
+                - name: GATUS_URL
+                  value: http://gatus
+                - name: GATUS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-check-token
+                      key: token
+                - name: NTFY_URL
+                  value: http://ntfy/homelab-alerts
+                # Optional, so that a missing Secret costs the message and not the address update
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: ntfy-auth
+                      key: gatus_token
+                      optional: true
+              envFrom:
+                - secretRef:
+                    name: home-address-oci
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: home-address

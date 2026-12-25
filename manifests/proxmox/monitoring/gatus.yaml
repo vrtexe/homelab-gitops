@@ -114,6 +114,18 @@ data:
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat
         alerts: *backup-alerts
+      # Reported by the home-address CronJob every 5 minutes
+      - name: home-address
+        group: cloud
+        token: ${BACKUP_CHECK_TOKEN}
+        # Gatus often takes its own "missed" entry for a report, so silence can take four intervals
+        heartbeat:
+          interval: 6m
+        alerts:
+          - type: ntfy
+            failure-threshold: 2
+            success-threshold: 1
+            description: "The OCI admin rules may not match the home address. Argo CD and kubectl lose access after an address change."
 ---
 apiVersion: apps/v1
 kind: Deployment
