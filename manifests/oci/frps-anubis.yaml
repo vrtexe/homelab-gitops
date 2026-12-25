@@ -102,6 +102,12 @@ spec:
       labels:
         app: anubis
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: anubis
           image: ghcr.io/techarohq/anubis:v1.29.1
@@ -129,6 +135,11 @@ spec:
             - name: http
               containerPort: 8923
               protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           resources:
             requests:
               cpu: 10m
