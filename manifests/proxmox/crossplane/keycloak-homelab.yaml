@@ -341,6 +341,33 @@ spec:
   providerConfigRef:
     name: default
 ---
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: vaultwarden
+spec:
+  forProvider:
+    clientId: vaultwarden
+    name: Vaultwarden
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Vaultwarden needs no roles, so its tokens carry none
+    fullScopeAllowed: false
+    clientSecretSecretRef:
+      name: keycloak-oidc-secrets
+      namespace: crossplane-system
+      key: vaultwarden
+    validRedirectUris:
+      - https://vaultwarden.home.vrtexe.com/identity/connect/oidc-signin
+  writeConnectionSecretToRef:
+    name: keycloak-client-vaultwarden
+    namespace: crossplane-system
+  providerConfigRef:
+    name: default
+---
 # Built-in Keycloak client and role. Observe only: Crossplane must never change them.
 apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
 kind: Client
