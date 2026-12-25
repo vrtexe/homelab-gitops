@@ -29,3 +29,26 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: Password
           name: gatus-oidc
+---
+# The gateway asks for the login and not Gatus itself: Gatus does not start while Keycloak is unreachable.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: gatus-login
+  namespace: monitoring
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: gatus
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: gatus
+    clientSecret:
+      name: gatus-oidc
+    redirectURL: https://status.home.vrtexe.com/oauth2/callback
+    logoutPath: /logout
