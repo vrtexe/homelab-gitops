@@ -1,0 +1,214 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: victoria-metrics
+  namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: victoria-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: victoria-metrics
+subjects:
+  - kind: ServiceAccount
+    name: victoria-metrics
+    namespace: observability
+roleRef:
+  kind: ClusterRole
+  name: victoria-metrics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: victoria-metrics
+  namespace: observability
+data:
+  # The kubelets offer about 18000 series; the rules below keep about 230.
+  scrape.yaml: |
+    global:
+      scrape_interval: 1m
+    scrape_configs:
+      # Memory, CPU and start time of every container
+      - job_name: resource
+        metrics_path: /metrics/resource
+        scheme: https
+        authorization: &authorization
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        # Each kubelet signs its own certificate, so there is no authority to check it against
+        tls_config: &tls
+          insecure_skip_verify: true
+        # Listed by hand: finding the nodes through the API would need more rights
+        static_configs: &nodes
+          - targets: ["192.168.100.21:10250"]
+            labels:
+              node: vm-control-plane-1
+          - targets: ["192.168.100.30:10250"]
+            labels:
+              node: vm-node-1
+        metric_relabel_configs:
+          - action: keep_metrics
+            regex:
+              - container_cpu_usage_seconds_total
+              - container_memory_working_set_bytes
+              - container_start_time_seconds
+              - node_cpu_usage_seconds_total
+              - node_memory_working_set_bytes
+      # Talos services, memory pressure, node disk and installed memory
+      - job_name: cadvisor
+        metrics_path: /metrics/cadvisor
+        scheme: https
+        authorization: *authorization
+        tls_config: *tls
+        static_configs: *nodes
+        metric_relabel_configs:
+          - action: keep
+            if:
+              - 'container_memory_working_set_bytes{id=~"/podruntime/.+|/system/[^/]+"}'
+              - '{__name__=~"container_pressure_memory_(waiting|stalled)_seconds_total",id="/"}'
+              - '{__name__=~"container_fs_(usage|limit)_bytes",id="/",device=~"/dev/sd.+"}'
+              - machine_memory_bytes
+          - action: labeldrop
+            regex: boot_id|machine_id|system_uuid
+      # Volumes
+      - job_name: kubelet
+        metrics_path: /metrics
+        scheme: https
+        authorization: *authorization
+        tls_config: *tls
+        static_configs: *nodes
+        metric_relabel_configs:
+          - action: keep_metrics
+            regex:
+              - kubelet_volume_stats_available_bytes
+              - kubelet_volume_stats_capacity_bytes
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: victoria-metrics
+  namespace: observability
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victoria-metrics
+  namespace: observability
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: victoria-metrics
+    spec:
+      serviceAccountName: victoria-metrics
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: victoria-metrics
+          image: docker.io/victoriametrics/victoria-metrics:v1.159.0
+          args:
+            - -storageDataPath=/storage
+            - -retentionPeriod=1y
+            - -promscrape.config=/config/scrape.yaml
+            - -promscrape.configCheckInterval=1m
+            - -memory.allowedBytes=64MiB
+          ports:
+            - name: http
+              containerPort: 8428
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: storage
+              mountPath: /storage
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: victoria-metrics
+        - name: config
+          configMap:
+            name: victoria-metrics
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-metrics
+  namespace: observability
+spec:
+  selector:
+    app.kubernetes.io/name: victoria-metrics
+  ports:
+    - name: http
+      port: 8428
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: victoria-metrics-ingress
+  namespace: observability
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-metrics
+  ingress:
+    # Kubelet probes. A port-forward does not pass this policy
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
