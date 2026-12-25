@@ -16,6 +16,20 @@ spec:
           enabled: true
         config:
           enableGatewayAPI: true
+        resources:
+          requests:
+            cpu: 5m
+            memory: 55Mi
+        webhook:
+          resources:
+            requests:
+              cpu: 5m
+              memory: 35Mi
+        cainjector:
+          resources:
+            requests:
+              cpu: 5m
+              memory: 60Mi
   destination:
     server: https://92.5.182.161:6443
     namespace: cert-manager
