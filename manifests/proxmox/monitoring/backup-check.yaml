@@ -114,7 +114,7 @@ spec:
                     sleep 60
                   done
                   check openbao openbao 8h '*'
-                  check forgejo forgejo 26h files.tar.gz
+                  check forgejo forgejo 26h 'files.tar.gz*'
                   check headscale headscale 26h db.sqlite
                   # Not backup.info: Barman also uploads it when a backup starts or fails
                   check keycloak-base cnpg/pg-shared/base 26h 'data*.tar.gz'
