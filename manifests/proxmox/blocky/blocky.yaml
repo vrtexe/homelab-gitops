@@ -1,0 +1,138 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blocky
+  labels:
+    # The baseline level forbids hostPort.
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blocky-config
+  namespace: blocky
+data:
+  # Blocky reads this file only at startup. After a change, restart the pod:
+  # kubectl -n blocky rollout restart deployment/blocky
+  config.yml: |
+    ports:
+      dns: 1053
+
+    connectIPVersion: v4
+
+    # IP addresses only. A name here would be resolved through cluster DNS, the
+    # node and the router, which loops if the router ever forwards to Blocky.
+    bootstrapDns:
+      - upstream: tcp-tls:9.9.9.9:853#dns.quad9.net
+      - upstream: tcp-tls:1.1.1.1:853#cloudflare-dns.com
+
+    upstreams:
+      init:
+        strategy: fast
+      groups:
+        default:
+          - tcp-tls:9.9.9.9:853#dns.quad9.net
+          - tcp-tls:149.112.112.112:853#dns.quad9.net
+          - tcp-tls:1.1.1.1:853#cloudflare-dns.com
+          - tcp-tls:1.0.0.1:853#cloudflare-dns.com
+
+    customDNS:
+      mapping:
+        home.vrtexe.com: 192.168.100.30
+
+    blocking:
+      denylists:
+        ads:
+          - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi.txt
+      clientGroupsBlock:
+        default:
+          - ads
+      loading:
+        strategy: fast
+        downloads:
+          timeout: 60s
+          # Retry every minute until the next refresh is due (4h), so that a start
+          # without internet does not leave blocking off for hours.
+          attempts: 240
+          cooldown: 1m
+
+    caching:
+      maxItemsCount: 10000
+
+    queryLog:
+      type: none
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blocky
+  namespace: blocky
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: blocky
+  template:
+    metadata:
+      labels:
+        app: blocky
+    spec:
+      automountServiceAccountToken: false
+      # hostIP below exists only on this node.
+      nodeSelector:
+        kubernetes.io/hostname: vm-node-1
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: blocky
+          image: ghcr.io/0xerr0r/blocky:v0.39.0
+          # Without hostIP, Cilium also answers port 53 on the node's loopback
+          # addresses, where Talos serves the node's and CoreDNS's own DNS.
+          ports:
+            - name: dns-udp
+              containerPort: 1053
+              hostPort: 53
+              hostIP: 192.168.100.30
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 1053
+              hostPort: 53
+              hostIP: 192.168.100.30
+              protocol: TCP
+          # Answered by Blocky itself, so a lost internet connection does not
+          # restart the pod.
+          readinessProbe:
+            exec:
+              command: ["/app/blocky", "healthcheck", "--port", "1053"]
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["/app/blocky", "healthcheck", "--port", "1053"]
+            periodSeconds: 30
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yml
+              subPath: config.yml
+              readOnly: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+      volumes:
+        - name: config
+          configMap:
+            name: blocky-config
