@@ -258,3 +258,1271 @@ data:
       }
      ]
     }
+  logs-errors.json: |
+    {
+     "uid": "logs-errors",
+     "title": "Errors",
+     "description": "Which app writes the most errors, and what is new?",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 3,
+       "type": "table",
+       "title": "Errors by app, compared with yesterday",
+       "description": "Today is the last 24 hours, yesterday the 24 hours before. The time range above does not change this table.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.pod_namespace, kubernetes.container_name) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | sort by (Today desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Today"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Yesterday"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Today",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "kubernetes.pod_namespace",
+           "kubernetes.container_name"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Today": 0,
+           "Yesterday": 1,
+           "kubernetes.pod_namespace": 2,
+           "kubernetes.container_name": 3
+          },
+          "renameByName": {
+           "kubernetes.pod_namespace": "Namespace",
+           "kubernetes.container_name": "Container"
+          }
+         }
+        }
+       ],
+       "timeFrom": "48h",
+       "hideTimeOverride": true
+      },
+      {
+       "id": 4,
+       "type": "table",
+       "title": "New messages",
+       "description": "Errors of the last 24 hours that did not appear in the 24 hours before. Numbers in the text are ignored.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 11
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | collapse_nums | extract_regexp \"(?P<message>^.{0,160})\" from _msg | stats by (kubernetes.container_name, message) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | filter Yesterday:=0 Today:>0 | sort by (Today desc) | limit 15 | delete Yesterday",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Today"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Today",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "kubernetes.container_name",
+           "message"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Today": 0,
+           "kubernetes.container_name": 1,
+           "message": 2
+          },
+          "renameByName": {
+           "kubernetes.container_name": "Container",
+           "message": "Message"
+          }
+         }
+        }
+       ],
+       "timeFrom": "48h",
+       "hideTimeOverride": true
+      },
+      {
+       "id": 5,
+       "type": "timeseries",
+       "title": "Errors over time",
+       "description": "",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.container_name) count() Errors",
+         "legendFormat": "{{kubernetes.container_name}}",
+         "queryType": "statsRange"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "noValue": "None",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 120
+      },
+      {
+       "id": 6,
+       "type": "logs",
+       "title": "Error lines",
+       "description": "The newest 200 lines.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 16
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | format if (error:*) \"<_msg>: <error>\" as _msg | format if (err:*) \"<_msg>: <err>\" as _msg | format \"[<kubernetes.container_name>] <_msg>\" as _msg",
+         "maxLines": 200,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      }
+     ],
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ]
+    }
+  logs-gateway.json: |
+    {
+     "uid": "logs-gateway",
+     "title": "Home gateway",
+     "description": "Which home pages are used, and which requests are refused or fail?",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 7,
+       "type": "timeseries",
+       "title": "Requests by page",
+       "description": "Without the checks of Gatus.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" | stats by (\":authority\") count() Requests",
+         "legendFormat": "{{:authority}}",
+         "queryType": "statsRange"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "noValue": "None",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 120
+      },
+      {
+       "id": 8,
+       "type": "table",
+       "title": "Refused and failed requests",
+       "description": "401 and 403: not logged in or not allowed. 404: not found. 5xx: the app failed or did not answer. A refused login at Keycloak does not show up here.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 10,
+        "h": 14
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | stats by (page, response_code) count() Requests | sort by (Requests desc) | limit 30",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Requests"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Status"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 70
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Requests",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "page",
+           "response_code"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Requests": 0,
+           "page": 1,
+           "response_code": 2
+          },
+          "renameByName": {
+           "page": "Page",
+           "response_code": "Status"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 9,
+       "type": "logs",
+       "title": "Refused and failed, newest first",
+       "description": "The path of a request is not recorded.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 10,
+        "y": 8,
+        "w": 14,
+        "h": 14
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | format \"<response_code> <method> <page> (<response_code_details>)\" as _msg | fields _time, _stream, _msg",
+         "maxLines": 200,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      }
+     ],
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ]
+    }
+  logs-changes.json: |
+    {
+     "uid": "logs-changes",
+     "title": "Changes",
+     "description": "What did Argo CD and External Secrets do, and what failed?",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 10,
+       "type": "table",
+       "title": "Argo CD by application",
+       "description": "Degraded counts how often an application became unhealthy.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"application-controller\"} (\"operation to\" or \"-> Degraded\") reason | extract \"application=<application> \" from _msg | stats by (application) count() if (\"operation to\") Syncs, count() if (\"-> Degraded\") Degraded | sort by (Syncs desc) | limit 40",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Syncs"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Degraded"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Syncs",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "application"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Syncs": 0,
+           "Degraded": 1,
+           "application": 2
+          },
+          "renameByName": {
+           "application": "Application"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 11,
+       "type": "table",
+       "title": "External Secrets: errors by object",
+       "description": "",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 11
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"external-secrets\"} level:=error _msg:=\"Reconciler error\" | stats by (controllerKind, name) count() Errors | sort by (Errors desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Errors"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Kind"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 230
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Errors",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "controllerKind",
+           "name"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Errors": 0,
+           "controllerKind": 1,
+           "name": 2
+          },
+          "renameByName": {
+           "controllerKind": "Kind",
+           "name": "Name"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 12,
+       "type": "table",
+       "title": "Containers that kept failing",
+       "description": "The kubelet waits longer and longer before it starts them again. Single restarts are in the home overview.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{file=\"/var/log/kubelet.log\"} err:\"restarting failed\" | extract \"restarting failed container=<container> pod=<pod>_\" from err | stats by (pod, container) count() Lines | sort by (Lines desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Lines"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Lines",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "pod",
+           "container"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Lines": 0,
+           "pod": 1,
+           "container": 2
+          },
+          "renameByName": {
+           "pod": "Pod",
+           "container": "Container"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 13,
+       "type": "logs",
+       "title": "Argo CD: finished syncs and health changes",
+       "description": "",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 16
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"application-controller\"} (\"reason=OperationCompleted\" or \"Updated health status\") | extract \"msg=\\\"<text>\\\" application=<application> \" from _msg | format if (application:*) \"<application>: <text>\" as _msg",
+         "maxLines": 200,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      },
+      {
+       "id": 14,
+       "type": "logs",
+       "title": "External Secrets: errors",
+       "description": "",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 16
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"external-secrets\"} level:=error | format if (error:*) \"<_msg>: <error>\" as _msg | format if (name:*) \"<name>: <_msg>\" as _msg",
+         "maxLines": 200,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      }
+     ],
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ]
+    }
+  logs-backups.json: |
+    {
+     "uid": "logs-backups",
+     "title": "Backups",
+     "description": "Did the backups run, and what did they write?",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 15,
+       "type": "table",
+       "title": "Results of the hourly check",
+       "description": "The check looks for a recent file of every backup.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"check\"} \"success=\" | extract \"<backup>: success=<ok>\" from _msg | stats by (backup) count() if (ok:=\"true\") Good, count() if (!ok:=\"true\") Bad | sort by (backup)",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Bad"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Good"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Bad",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "backup"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "Bad": 0,
+           "Good": 1,
+           "backup": 2
+          },
+          "renameByName": {
+           "backup": "Backup"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 16,
+       "type": "timeseries",
+       "title": "Lines of the backup jobs",
+       "description": "A job that did not run has no bar.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 14,
+        "h": 10
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "kubernetes.pod_name:~\"^(backup-check|backup-google-drive|forgejo-backup|openbao-snapshot|vaultwarden-backup)-\" !{kubernetes.container_name=\"check\"} | stats by (kubernetes.pod_namespace) count() Lines",
+         "legendFormat": "{{kubernetes.pod_namespace}}",
+         "queryType": "statsRange"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "min": 0,
+         "noValue": "None",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 120
+      },
+      {
+       "id": 17,
+       "type": "logs",
+       "title": "Lines of the backup jobs",
+       "description": "Without the hourly check.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 18
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "kubernetes.pod_name:~\"^(backup-check|backup-google-drive|forgejo-backup|openbao-snapshot|vaultwarden-backup)-\" !{kubernetes.container_name=\"check\"} !\"rclone.conf\" | format \"[<kubernetes.pod_name>] <_msg>\" as _msg",
+         "maxLines": 300,
+         "queryType": "instant",
+         "direction": "desc"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+       }
+      }
+     ],
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ]
+    }
