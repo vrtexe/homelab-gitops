@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Start</title>
+<link rel="icon" href="/icons/infrastructure-repository.svg">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script src="/page.js" defer></script>
+<header>
+  <h1 class="sr">Start page</h1>
+  <p class="now"><time id="time"></time><span id="date"></span></p>
+  <button id="theme" type="button"></button>
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg>
+    <input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" aria-label="Open an app" placeholder="Type to open an app" autocomplete="off" spellcheck="false">
+    <kbd>/</kbd>
+    <div id="hits" role="listbox" aria-label="Apps" hidden></div>
+  </div>
+</header>
+<p id="hint" role="status" hidden><span></span> <button type="button">Reload</button></p>
+<main>
+  <section class="block" id="favourites"><h2>Favourites</h2><div class="tiles"></div></section>
+  <section class="block" id="checks"><h2>Checks</h2><div class="body"></div></section>
+  <section class="block" id="apps"><div class="top"><h2>All apps</h2><fieldset class="tabs"><legend class="sr">Group</legend></fieldset></div><div class="tiles"></div></section>
+  <section class="block" id="servers"><h2>Servers</h2><div class="body"></div></section>
+  <section class="block" id="backups"><h2>Backups</h2><div class="body"></div></section>
+  <section class="block" id="memory"><h2>Biggest memory users</h2><div class="body"></div></section>
+  <section class="block" id="volumes"><h2>Volumes</h2><div class="body"></div></section>
+  <section class="block" id="restarts"><h2>Restarts</h2><div class="body"></div></section>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+</html>

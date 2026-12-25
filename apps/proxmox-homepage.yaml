@@ -10,10 +10,14 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  source:
-    repoURL: https://github.com/vrtexe/homelab-gitops.git
-    targetRevision: HEAD
-    path: manifests/proxmox/homepage
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      path: manifests/proxmox/homepage
+    # The page and its web server, a chart so that every file in icons/ is picked up by itself
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      path: manifests/proxmox/homepage/page
   destination:
     server: https://kubernetes.default.svc
     namespace: homepage

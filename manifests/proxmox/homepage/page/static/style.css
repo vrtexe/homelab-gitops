@@ -1,0 +1,140 @@
+/* Catppuccin Soft on glass. Light value first, dark value second. */
+@font-face { font-family: Rubik; src: url(/rubik.woff2) format("woff2"); font-weight: 300 900; font-display: block }
+:root { color-scheme: light dark;
+  --bg: light-dark(#dfe2ea, #292c3c); --card: light-dark(#fbfcfe, #414559); --calm: light-dark(#eceef4, #323649);
+  --ink: light-dark(#3b3e54, #d6def8); --soft: light-dark(#565970, #bcc5e6); --hover: light-dark(#e6e9ef, #51576d); --line: light-dark(#e2e5ec, #373b4e);
+  --accent: light-dark(#7a2fd6, #ca9ee6); --plate: light-dark(#e6e9ef, #e4e8fa); --mem: light-dark(#994400, #ef9f76); --cpu: light-dark(#1450c8, #99d1db);
+  --red: #c02a48; --down: light-dark(#f5cfd8, #6b3145); --down-ink: light-dark(#a00f30, #ffd0da); --good: light-dark(#2f7a3d, #a6d189);
+  --violet: color-mix(in oklab, #a56fe0 44%, var(--bg)); --blue: color-mix(in oklab, #5f83e8 44%, var(--bg)); --peach: color-mix(in oklab, #d98a72 44%, var(--bg));
+  --solid: 64%; --shine: light-dark(#ffffffe6, #ffffff52); --edge: light-dark(#ffffff80, #ffffff1c) }
+[data-theme=light] { color-scheme: light }
+[data-theme=dark] { color-scheme: dark }
+@media (prefers-reduced-transparency: reduce) { :root { --solid: 95% } }
+
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: var(--bg) }
+body { max-width: 1708px; min-height: 100vh; margin: auto; padding: calc(18px + max(0px, (100vh - 900px) * .3)) 28px 28px; font: 15px/1.3 Rubik, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background:
+  radial-gradient(34vw 46vh at 14% 16%, var(--violet), #0000), radial-gradient(30vw 44vh at 82% 12%, var(--blue), #0000), radial-gradient(32vw 44vh at 55% 52%, var(--peach), #0000),
+  radial-gradient(36vw 46vh at 92% 78%, var(--violet), #0000), radial-gradient(36vw 48vh at 18% 88%, var(--blue), #0000), var(--bg) }
+a { color: inherit; text-decoration: none }
+ul { list-style: none; padding: 0 }
+button { font: inherit; color: inherit; border: 0; cursor: pointer }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+
+.block, .search input, #theme, #hint { background: color-mix(in srgb, var(--s, var(--card)) var(--solid), #0000); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: inset 0 1px 0 var(--shine), inset 0 0 0 1px var(--edge), 0 10px 28px light-dark(#1a1f401f, #00000052) }
+@supports not (backdrop-filter: blur(1px)) { :root { --solid: 95% } }
+
+header { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 50px; margin-bottom: 16px }
+.now { display: flex; align-items: baseline; gap: 14px; margin-right: auto; font-size: 16px; white-space: nowrap }
+#time { font-size: 36px; font-weight: 600; letter-spacing: -.03em; line-height: 1 }
+#theme { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 18px 0 14px; border-radius: 25px; --solid: 70% }
+#theme svg { width: 20px }
+.search { position: relative; flex: 0 1 460px }
+.search > svg { position: absolute; z-index: 1; left: 20px; top: 50%; width: 22px; translate: 0 -50%; pointer-events: none }
+.search input { width: 100%; height: 50px; padding: 0 54px; border: 0; border-radius: 25px; font: inherit; font-size: 17px; color: inherit; appearance: none; --solid: 70% }
+.search input::placeholder { color: var(--soft); opacity: 1 }
+.search input::-webkit-search-cancel-button { display: none }
+.search kbd { position: absolute; right: 18px; top: 50%; translate: 0 -50%; padding: 2px 9px; border-radius: 7px; font: inherit; font-size: 13px; background: var(--line); color: var(--soft) }
+#hits { position: absolute; left: 0; right: 0; top: calc(100% + 8px); padding: 8px; border-radius: 26px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 22px 50px #0006 }
+#hits a { display: grid; grid-template-columns: 42px 1fr auto; gap: 14px; align-items: center; padding: 8px 10px; border-radius: 18px }
+#hits :is([aria-selected=true], a:hover) { background: var(--hover) }
+#hits p { padding: 12px }
+#hint { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 16px; padding: 10px 18px; border-radius: 25px; --solid: 80% }
+#hint button { padding: 6px 16px; border-radius: 99px; background: var(--ink); color: var(--card) }
+
+/* The layout: another one needs only other areas here */
+main { display: grid; gap: 16px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas:
+  "favourites favourites favourites favourites checks checks"
+  "apps apps apps apps servers servers"
+  "backups backups memory memory volumes restarts" }
+/* A long list of apps gets the other blocks beside it */
+main.long { grid-template-rows: auto auto auto auto auto 1fr; grid-template-areas:
+  "favourites favourites favourites favourites checks checks"
+  "apps apps apps apps servers servers"
+  "apps apps apps apps backups backups"
+  "apps apps apps apps memory memory"
+  "apps apps apps apps volumes restarts"
+  "apps apps apps apps . ." }
+#favourites { grid-area: favourites } #apps { grid-area: apps } #checks { grid-area: checks } #servers { grid-area: servers }
+#backups { grid-area: backups } #memory { grid-area: memory } #volumes { grid-area: volumes } #restarts { grid-area: restarts }
+
+.block { display: flex; flex-direction: column; min-width: 0; padding: 14px 20px; border-radius: 30px; --s: var(--calm) }
+.body { flex: 1; display: flex; flex-direction: column }
+h2 { font-size: 16px; font-weight: 500; line-height: 20px }
+.big { margin-top: 7px; font-size: 34px; font-weight: 600; letter-spacing: -.035em; line-height: 1; white-space: nowrap }
+.big small { font-size: .55em; letter-spacing: 0 }
+.note { margin-top: 5px; font-size: 14px; overflow-wrap: anywhere }
+.empty { margin-top: 8px; padding-left: 12px; border-left: 3px solid var(--mem); font-size: 14px }
+.block.bad { background: color-mix(in srgb, var(--red) 95%, #0000); color: #fff }
+
+#favourites, #apps { padding: 12px 14px 10px; --s: var(--card) }
+#favourites h2, #apps h2 { height: 32px; padding: 4px 8px 8px }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between }
+.tabs { display: flex; flex-wrap: wrap; min-width: 0; padding: 0; border: 0 }
+.tabs label { position: relative }
+.tabs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.tabs span { display: block; padding: 4px 11px; border-radius: 99px; font-size: 14px; color: var(--soft) }
+.tabs :checked + span { background: var(--ink); color: var(--card); box-shadow: 0 2px 8px #0003 }
+.tabs :focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); grid-auto-rows: 62px; gap: 4px }
+.tiles a { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 8px; border-radius: 18px; line-height: 1.2 }
+.tiles a:hover { background: color-mix(in srgb, var(--hover) 75%, #0000) }
+.tiles a:hover small { color: var(--ink) }
+strong { display: block; font-weight: 500 }
+.tiles small, #hits small { display: block; font-size: 13px; color: var(--soft) }
+.tiles a.down { background: var(--down) }
+.tiles a.down small, #hits .down small { color: var(--down-ink); font-weight: 500 }
+.icon { position: relative; flex: none; width: 46px; height: 46px }
+#hits .icon { width: 42px; height: 42px }
+.icon img, .icon b { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 30%; box-shadow: 0 3px 9px light-dark(#1a1f4029, #00000052) }
+.icon b { background: var(--plate); color: #5a3d8a; font-size: 20px; font-weight: 600 }
+/* State of the check: green, red, or an empty ring without a current result */
+.icon i { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--card); background: var(--good) }
+.down .icon i { background: var(--red) }
+.unknown .icon i { background: var(--card); box-shadow: inset 0 0 0 2px var(--soft) }
+
+.nodes { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 28px; margin-top: 6px }
+.node { display: flex; flex-direction: column; min-width: 0 }
+h3 { font-size: 14px; font-weight: 400 }
+.figures { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; white-space: nowrap }
+.figures .big { margin-right: 5px; font-size: 28px }
+.key { display: inline-block; width: 12px; margin-right: 5px; vertical-align: middle; border-top: 3px solid var(--mem) }
+.key.cpu { border-top: 3px dashed var(--cpu) }
+.curve { flex: 1 0 70px; width: 100%; height: 0; max-height: 190px; margin-top: 8px; stroke-width: 2.2 }
+.curve path { vector-effect: non-scaling-stroke }
+.curve .grid { stroke-opacity: .18; stroke-width: 1 }
+.curve .mem { stroke: var(--mem) }
+.curve .cpu { stroke: var(--cpu); stroke-dasharray: 5 3 }
+.span { margin-top: 4px; font-size: 13px }
+.body li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 23px }
+.body li b { font-weight: 500; white-space: nowrap }
+#backups ul { margin-top: 10px; columns: 2; column-gap: 28px }
+#backups li { break-inside: avoid }
+#backups li.bad { color: var(--down-ink); font-weight: 500 }
+#backups.bad li.bad { color: #fff }
+#memory ul { margin: auto 0; padding-top: 6px }
+#memory li { display: grid; grid-template-columns: minmax(0, 150px) 1fr 52px; align-items: center }
+#memory li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#memory li b { text-align: right }
+.bar { width: 100%; height: 9px; stroke: none; fill: var(--accent) }
+
+@media (max-width: 1199px) {
+  main, main.long { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas: "favourites favourites" "checks checks" "apps apps" "servers servers" "backups memory" "volumes restarts" }
+}
+@media (max-width: 699px) {
+  body { padding: 14px 12px }
+  header { flex-wrap: wrap; gap: 10px; margin-bottom: 12px }
+  #time { font-size: 30px } .now { font-size: 14px }
+  #theme { height: 40px } .search { flex: 1 0 100% } .search kbd { display: none }
+  main, main.long { gap: 12px; grid-template-areas: "favourites favourites" "checks checks" "apps apps" "servers servers" "backups backups" "memory memory" "volumes restarts" }
+  .block { border-radius: 26px; padding: 12px 16px } #favourites, #apps { padding: 12px 8px }
+  .tabs { margin: 0 0 6px 0 } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) } .tiles a { gap: 9px; padding: 6px 4px }
+  .icon { width: 40px; height: 40px } .tiles strong { font-size: 14px }
+  .nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px } .figures { flex-direction: column; gap: 5px }
+  #backups ul { columns: 1 }
+  #memory li { grid-template-columns: 120px 1fr 52px }
+}

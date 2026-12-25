@@ -1,0 +1,4 @@
+apiVersion: v2
+name: start-page
+description: The start page, its small web server and its fixed questions to Gatus and VictoriaMetrics
+version: 1.0.0

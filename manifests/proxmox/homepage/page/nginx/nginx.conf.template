@@ -1,0 +1,59 @@
+load_module modules/ngx_http_js_module.so;
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events { worker_connections 256; }
+
+http {
+  include /etc/nginx/mime.types;
+  access_log off;
+  server_tokens off;
+  gzip on;
+  gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+  client_body_temp_path /tmp/body;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  scgi_temp_path /tmp/scgi;
+
+  js_path /etc/nginx/templates;
+  js_import data.js;
+
+  # Asked at run time, so the page also starts when a source is missing
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=30s;
+  resolver_timeout 3s;
+
+  server {
+    listen ${LISTEN};
+    root /srv/static;
+    index index.html;
+    set $gatus ${GATUS};
+    set $metrics ${METRICS};
+
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+    add_header Cache-Control no-cache always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    location = /api/healthcheck { default_type text/plain; return 200 up; }
+    location /icons/ { root /srv; }
+
+    # The questions are fixed in data.js. The browser cannot add or change one
+    location = /api/data { js_content data.all; }
+
+    location /source/ {
+      internal;
+      # The login cookies stay here
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 6s;
+      subrequest_output_buffer_size 512k;
+      location ~ ^/source/gatus/(.+)$ { proxy_pass http://$gatus/api/v1/endpoints/$1$is_args$args; }
+      location ~ ^/source/metrics/(query|query_range)$ { proxy_pass http://$metrics/api/v1/$1$is_args$args; }
+    }
+  }
+}

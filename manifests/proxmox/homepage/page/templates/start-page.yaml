@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: start-page
+  namespace: homepage
+data:
+  {{- (.Files.Glob "static/*.{html,css,js,json,txt}").AsConfig | nindent 2 }}
+binaryData:
+  {{- (.Files.Glob "static/*.woff2").AsSecrets | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: start-page-icons
+  namespace: homepage
+data:
+  {{- (.Files.Glob "icons/*").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: start-page-nginx
+  namespace: homepage
+data:
+  {{- (.Files.Glob "nginx/*").AsConfig | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage
+  template:
+    metadata:
+      labels:
+        app: homepage
+      annotations:
+        # The page itself is read from the volumes, but nginx reads its own files only at the start
+        checksum/nginx: {{ (.Files.Glob "nginx/*").AsConfig | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homepage
+          image: nginx:1.30.9-alpine
+          env:
+            - name: LISTEN
+              value: "3000"
+            - name: GATUS
+              value: gatus.monitoring.svc.cluster.local
+            - name: METRICS
+              value: victoria-metrics.observability.svc.cluster.local:8428
+            # The image fills nginx.conf.template with these values and the address of the DNS server
+            - name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS
+              value: "1"
+            - name: NGINX_ENVSUBST_OUTPUT_DIR
+              value: /tmp
+          command: [/docker-entrypoint.sh, nginx, -c, /tmp/nginx.conf, -g, daemon off;]
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: page
+              mountPath: /srv/static
+              readOnly: true
+            - name: icons
+              mountPath: /srv/icons
+              readOnly: true
+            - name: nginx
+              mountPath: /etc/nginx/templates
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: page
+          configMap:
+            name: start-page
+        - name: icons
+          configMap:
+            name: start-page-icons
+        - name: nginx
+          configMap:
+            name: start-page-nginx
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi

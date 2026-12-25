@@ -1,0 +1,29 @@
+{
+  "apps": [
+    { "name": "Vaultwarden", "description": "Passwords", "url": "https://vaultwarden.home.vrtexe.com", "icon": "vaultwarden.svg", "group": "Cloud", "favourite": true, "check": "home_vaultwarden" },
+    { "name": "Forgejo", "description": "Git", "url": "https://git.home.vrtexe.com", "icon": "forgejo.svg", "group": "Operate", "favourite": true, "check": "home_forgejo" },
+    { "name": "ntfy", "description": "Alerts", "url": "https://ntfy.home.vrtexe.com", "icon": "ntfy.svg", "group": "Operate", "favourite": true, "check": "home_ntfy" },
+    { "name": "Grafana", "description": "Graphs", "url": "https://grafana.home.vrtexe.com", "icon": "grafana.svg", "group": "Operate", "favourite": true, "check": "home_grafana" },
+    { "name": "Gatus", "description": "Status", "url": "https://status.home.vrtexe.com", "icon": "gatus.svg", "group": "Operate" },
+    { "name": "Argo CD", "description": "Deployments", "url": "https://argocd.home.vrtexe.com", "icon": "argo-cd.svg", "group": "Operate", "check": "home_argocd" },
+    { "name": "OpenBao", "description": "Secrets", "url": "https://vault.home.vrtexe.com", "icon": "openbao.svg", "group": "Operate", "check": "home_openbao" },
+    { "name": "Proxmox", "description": "Virtual machines", "url": "https://proxmox.home.vrtexe.com", "icon": "proxmox.svg", "group": "Operate", "check": "home_proxmox" },
+    { "name": "Headplane", "description": "VPN devices", "url": "https://vpn.home.vrtexe.com/admin/", "icon": "headplane.svg", "group": "Cloud", "check": "home_headplane" },
+    { "name": "frp", "description": "Tunnels", "url": "https://frp.home.vrtexe.com", "icon": "frp.svg", "group": "Cloud", "check": "home_frp" },
+    { "name": "Keycloak", "description": "Users and logins", "url": "https://auth.cloud.vrtexe.com/admin/homelab/console/", "icon": "keycloak.svg", "group": "Cloud", "check": "cloud_keycloak" },
+    { "name": "My account", "description": "Your login", "url": "https://auth.cloud.vrtexe.com/realms/homelab/account/", "icon": "my-account.svg", "group": "Cloud", "check": "cloud_keycloak" },
+    { "name": "Demo", "description": "Public test page", "url": "https://demo.cloud.vrtexe.com", "icon": "demo.svg", "group": "Cloud", "check": "cloud_demo" },
+    { "name": "Theme preview", "description": "Login page designs", "url": "https://themes.home.vrtexe.com", "icon": "theme-preview.svg", "group": "More" },
+    { "name": "GitOps repository", "description": "GitHub", "url": "https://github.com/vrtexe/homelab-gitops", "icon": "gitops-repository.svg", "group": "More" },
+    { "name": "Infrastructure repository", "description": "GitHub", "url": "https://github.com/vrtexe/home-lab-infrastructure", "icon": "infrastructure-repository.svg", "group": "More" }
+  ],
+  "backups": {
+    "backups_vaultwarden": "Vaultwarden",
+    "backups_forgejo": "Forgejo",
+    "backups_openbao": "OpenBao",
+    "backups_headscale": "Headscale",
+    "backups_keycloak-base": "Keycloak, full copy",
+    "backups_keycloak-wal": "Keycloak, changes",
+    "backups_google-drive": "Google Drive copy"
+  }
+}
