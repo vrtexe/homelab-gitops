@@ -266,6 +266,21 @@ data:
         alerts:
           - type: ntfy
             description: "A container failed at least three times in a row."
+      # The job runs every six hours, so this allows one failed run. It also notices a job
+      # that never runs
+      - name: headplane-key
+        group: home
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 10m
+        body: >-
+          query=_time:13h kubernetes.pod_namespace:=headplane kubernetes.container_name:=rotate "rotation ok"
+          | stats count() runs | filter runs:=0
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "The rotation of the Headscale key for Headplane did not succeed for 13 hours. The log of the last job headplane-key names the step. Headplane keeps working until its key expires."
 
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
