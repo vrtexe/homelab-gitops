@@ -66,6 +66,7 @@ spec:
       name: homelab-admins
     members:
       - vangel
+      - martin
   providerConfigRef:
     name: default
 ---
