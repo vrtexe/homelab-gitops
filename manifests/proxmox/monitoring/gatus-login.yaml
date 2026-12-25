@@ -1,0 +1,31 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: gatus-oidc
+  namespace: monitoring
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: gatus-oidc
+  namespace: monitoring
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: gatus-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: gatus-oidc

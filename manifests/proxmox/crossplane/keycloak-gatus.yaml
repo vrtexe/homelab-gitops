@@ -1,0 +1,23 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: gatus
+spec:
+  forProvider:
+    clientId: gatus
+    name: Gatus
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    # The gateway needs only the login, so its tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/monitoring/gatus-login.yaml
+    clientSecretSecretRef:
+      name: gatus-oidc
+      namespace: monitoring
+      key: client-secret
+    validRedirectUris:
+      - https://status.home.vrtexe.com/oauth2/callback
+  providerConfigRef:
+    name: default
