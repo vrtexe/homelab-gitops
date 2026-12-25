@@ -1,0 +1,156 @@
+# Its own namespace, because reading logs from the node needs the privileged level
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: log-collector
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vlagent
+  namespace: log-collector
+---
+# Used only to name the pod and the container that a log file belongs to
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vlagent
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vlagent
+subjects:
+  - kind: ServiceAccount
+    name: vlagent
+    namespace: log-collector
+roleRef:
+  kind: ClusterRole
+  name: vlagent
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: vlagent
+  namespace: log-collector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vlagent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vlagent
+    spec:
+      serviceAccountName: vlagent
+      enableServiceLinks: false
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        # The log files are readable for group root. Root itself could also read the audit log
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vlagent
+          image: docker.io/victoriametrics/vlagent:v1.56.0
+          args:
+            - -remoteWrite.url=http://victoria-logs.observability.svc:9428/insert/native
+            - -remoteWrite.maxDiskUsagePerURL=600MiB
+            # One small block at a time. With the defaults, the first read of all log files
+            # needs more than 64 MiB here and gets VictoriaLogs killed
+            - -remoteWrite.queues=1
+            - -remoteWrite.maxBlockSize=256KiB
+            - -tmpDataPath=/var/lib/vlagent
+            - -memory.allowedBytes=16MiB
+            - -kubernetesCollector
+            - -kubernetesCollector.includePodLabels=false
+            # Some containers in these namespaces write login codes, names, mail addresses or
+            # addresses of visitors. Only the listed ones are collected, so a new one stays out
+            - >-
+              -kubernetesCollector.excludeFilter=kubernetes.pod_namespace:in(argocd,forgejo,frp,vaultwarden)
+              !kubernetes.container_name:in(application-controller,applicationset-controller,repo-server,redis,frpc,dump,upload,mirror)
+            # The address in the access log of Envoy, with the login code of every service
+            - -kubernetesCollector.ignoreFields=x-envoy-origin-path
+            - -fileCollector.glob=/var/log/{kernel,kubelet,etcd}.log
+            - -fileCollector.hostnameField=
+            - -fileCollector.extraFields={"kubernetes.pod_node_name":"%{NODE_NAME}"}
+            - -fileCollector.streamFields=file,kubernetes.pod_node_name
+          env:
+            - name: GOMEMLIMIT
+              value: 24MiB
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: http
+              containerPort: 9429
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: log
+              mountPath: /var/log
+              readOnly: true
+            - name: state
+              mountPath: /var/lib/vlagent
+      volumes:
+        - name: log
+          hostPath:
+            path: /var/log
+            type: Directory
+        # Positions in the log files, and what could not be sent yet. A new pod reads the
+        # current files again, so their lines are then stored twice
+        - name: state
+          emptyDir:
+            sizeLimit: 1Gi
+---
+# The collector also takes in logs over HTTP. Nothing may use that
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vlagent-ingress
+  namespace: log-collector
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vlagent
+  ingress:
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9429"
+              protocol: TCP

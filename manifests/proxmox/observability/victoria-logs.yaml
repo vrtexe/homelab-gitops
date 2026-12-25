@@ -104,6 +104,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: victoria-logs
   ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: log-collector
+            app.kubernetes.io/name: vlagent
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
     # Kubelet probes. A port-forward does not pass this policy
     - fromEntities:
         - host
