@@ -27,6 +27,10 @@ spec:
       remoteRef:
         key: backup/google-drive
         property: token
+    - secretKey: PG_SHARED_KEY
+      remoteRef:
+        key: backup/pg-shared
+        property: key
 ---
 apiVersion: v1
 kind: ConfigMap

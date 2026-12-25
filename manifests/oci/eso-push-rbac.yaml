@@ -51,7 +51,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: ["keycloak-db-creds", "backup-s3"]
+    resourceNames: ["keycloak-db-creds", "backup-s3", "pg-shared-backup-key"]
     verbs: ["get", "update"]
   - apiGroups: [""]
     resources: ["secrets"]

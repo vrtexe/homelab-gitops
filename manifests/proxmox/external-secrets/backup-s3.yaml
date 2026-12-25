@@ -96,3 +96,51 @@ spec:
         kind: PushSecretMetadata
         spec:
           targetMergePolicy: Ignore
+---
+# Oracle encrypts the database backups with this key and does not keep it: without the key they are lost.
+# It must never change for an existing backup folder. The openbao-config job creates it.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pg-shared-backup-key
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: pg-shared-backup-key
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: key
+      remoteRef:
+        key: backup/pg-shared
+        property: key
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: pg-shared-backup-key
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  # A key that OCI already uses must stay, even if OpenBao comes back with another one
+  updatePolicy: IfNotExists
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-postgres
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: pg-shared-backup-key
+  data:
+    - match:
+        remoteRef:
+          remoteKey: pg-shared-backup-key
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
