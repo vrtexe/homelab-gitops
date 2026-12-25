@@ -1,0 +1,230 @@
+# The home cluster reads the kubelet metrics of this node through the API server, so no port is opened.
+# Its token may call this one Service and nothing else. The right nodes/proxy would be shorter to set up,
+# but it also allows running commands in every pod.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: metrics
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubelet-metrics
+  namespace: metrics
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubelet-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubelet-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kubelet-metrics
+    namespace: metrics
+roleRef:
+  kind: ClusterRole
+  name: kubelet-metrics
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubelet-metrics
+  namespace: metrics
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: kubelet
+        cluster:
+          server: https://10.0.1.10:10250
+          # The kubelet signs its own certificate. The connection stays on this node
+          insecure-skip-tls-verify: true
+    users:
+      - name: kubelet-metrics
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    contexts:
+      - name: kubelet
+        context:
+          cluster: kubelet
+          user: kubelet-metrics
+    current-context: kubelet
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubelet-metrics
+  namespace: metrics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kubelet-metrics
+  template:
+    metadata:
+      labels:
+        app: kubelet-metrics
+    spec:
+      serviceAccountName: kubelet-metrics
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: proxy
+          image: registry.k8s.io/kubectl:v1.36.1
+          args:
+            - proxy
+            - --kubeconfig=/config/kubeconfig
+            - --address=0.0.0.0
+            - --port=8001
+            - --accept-hosts=.*
+            - --accept-paths=^/metrics/(resource|cadvisor)$
+          ports:
+            - name: http
+              containerPort: 8001
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: kubelet-metrics
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubelet-metrics
+  namespace: metrics
+spec:
+  selector:
+    app: kubelet-metrics
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubelet-metrics
+  namespace: metrics
+spec:
+  endpointSelector:
+    matchLabels:
+      app: kubelet-metrics
+  ingress:
+    # The API server and the kubelet probe
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8001"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+---
+# The login for VictoriaMetrics at home
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: home-metrics
+  namespace: metrics
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: home-metrics-token
+  namespace: metrics
+  annotations:
+    kubernetes.io/service-account.name: home-metrics
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: home-metrics
+  namespace: metrics
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames: ["kubelet-metrics:http"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: home-metrics
+  namespace: metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: home-metrics
+subjects:
+  - kind: ServiceAccount
+    name: home-metrics
+    namespace: metrics
+---
+# External Secrets at home fetches the token above. Unlike in the other namespaces, it may not write here
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eso-push
+  namespace: metrics
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["home-metrics-token"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eso-push
+  namespace: metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eso-push
+subjects:
+  - kind: ServiceAccount
+    name: eso-push
+    namespace: kube-system

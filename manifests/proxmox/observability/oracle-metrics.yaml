@@ -1,0 +1,40 @@
+# The token that reads the kubelet metrics of the Oracle cluster. That cluster creates it, see manifests/oci/metrics.yaml
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-metrics
+spec:
+  conditions:
+    - namespaces:
+        - observability
+  provider:
+    kubernetes:
+      remoteNamespace: metrics
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oracle-metrics
+  namespace: observability
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: oci-metrics
+    kind: ClusterSecretStore
+  target:
+    name: oracle-metrics
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: token
+      remoteRef:
+        key: home-metrics-token
+        property: token
+    - secretKey: ca.crt
+      remoteRef:
+        key: home-metrics-token
+        property: ca.crt

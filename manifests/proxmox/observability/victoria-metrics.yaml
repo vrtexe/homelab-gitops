@@ -39,7 +39,7 @@ metadata:
   name: victoria-metrics
   namespace: observability
 data:
-  # The kubelets offer about 18000 series; the rules below keep about 230.
+  # The kubelets offer about 18000 series; the rules below keep about 400.
   scrape.yaml: |
     global:
       scrape_interval: 1m
@@ -61,7 +61,7 @@ data:
           - targets: ["192.168.100.30:10250"]
             labels:
               node: vm-node-1
-        metric_relabel_configs:
+        metric_relabel_configs: &resource
           - action: keep_metrics
             regex:
               - container_cpu_usage_seconds_total
@@ -76,7 +76,7 @@ data:
         authorization: *authorization
         tls_config: *tls
         static_configs: *nodes
-        metric_relabel_configs:
+        metric_relabel_configs: &cadvisor
           - action: keep
             if:
               - 'container_memory_working_set_bytes{id=~"/podruntime/.+|/system/[^/]+"}'
@@ -97,6 +97,28 @@ data:
             regex:
               - kubelet_volume_stats_available_bytes
               - kubelet_volume_stats_capacity_bytes
+      # The Oracle cluster, through its API server. Its volumes are folders on the node disk and
+      # have no figures of their own. Series from home have no label "cluster"
+      - job_name: oracle-resource
+        metrics_path: /api/v1/namespaces/metrics/services/kubelet-metrics:http/proxy/metrics/resource
+        scheme: https
+        authorization: &oracle-authorization
+          credentials_file: /secrets/oracle/token
+        tls_config: &oracle-tls
+          ca_file: /secrets/oracle/ca.crt
+        static_configs: &oracle
+          - targets: ["92.5.182.161:6443"]
+            labels:
+              cluster: oracle
+              node: oracle
+        metric_relabel_configs: *resource
+      - job_name: oracle-cadvisor
+        metrics_path: /api/v1/namespaces/metrics/services/kubelet-metrics:http/proxy/metrics/cadvisor
+        scheme: https
+        authorization: *oracle-authorization
+        tls_config: *oracle-tls
+        static_configs: *oracle
+        metric_relabel_configs: *cadvisor
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -173,6 +195,9 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
+            - name: oracle
+              mountPath: /secrets/oracle
+              readOnly: true
       volumes:
         - name: storage
           persistentVolumeClaim:
@@ -180,6 +205,11 @@ spec:
         - name: config
           configMap:
             name: victoria-metrics
+        # Optional, so that a missing login costs the Oracle metrics and not the start
+        - name: oracle
+          secret:
+            secretName: oracle-metrics
+            optional: true
 ---
 apiVersion: v1
 kind: Service
