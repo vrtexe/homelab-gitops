@@ -89,6 +89,14 @@ data:
           - "[BODY] == pat(*Hello from Proxmox*)"
           - "[CERTIFICATE_EXPIRATION] > 240h"
         alerts: *alerts
+      - name: kubernetes-api
+        group: cloud
+        url: tcp://auth.cloud.vrtexe.com:6443
+        # Leaves the home-address job time to follow a new address before the third failure
+        interval: 4m
+        conditions:
+          - "[CONNECTED] == true"
+        alerts: *alerts
 
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
