@@ -17,7 +17,7 @@ metadata:
   name: vaultwarden
   namespace: vaultwarden
 spec:
-  replicas: 1
+  replicas: 0
   # The volume is ReadWriteOnce, a rolling update would deadlock
   strategy:
     type: Recreate
