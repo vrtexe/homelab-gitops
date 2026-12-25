@@ -1,0 +1,46 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: grafana
+spec:
+  forProvider:
+    clientId: grafana
+    name: Grafana
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Grafana stores the tokens, so these must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/grafana/grafana.yaml
+    clientSecretSecretRef:
+      name: grafana-oidc
+      namespace: grafana
+      key: client-secret
+    validRedirectUris:
+      - https://grafana.home.vrtexe.com/login/generic_oauth
+    validPostLogoutRedirectUris:
+      - https://grafana.home.vrtexe.com/login
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: grafana-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open Grafana too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: grafana
+  providerConfigRef:
+    name: default

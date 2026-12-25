@@ -1,0 +1,1527 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: grafana
+data:
+  home.json: |
+    {
+     "uid": "home",
+     "title": "Home overview",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "One application",
+       "url": "/d/application",
+       "icon": "dashboard",
+       "keepTime": true
+      }
+     ],
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 1,
+       "type": "bargauge",
+       "title": "Memory in use",
+       "description": "Share of the installed memory. Red from 85%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "node_memory_working_set_bytes / on(node) machine_memory_bytes",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.85
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 2,
+       "type": "bargauge",
+       "title": "CPU in use",
+       "description": "Average of the last minutes, as a share of the two processor cores that each node has. The number 2 is written into the query, because the number of cores is not collected.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "rate(node_cpu_usage_seconds_total[5m]) / 2",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 3,
+       "type": "bargauge",
+       "title": "Node disk in use",
+       "description": "Red from 75%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "container_fs_usage_bytes / container_fs_limit_bytes",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.75
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 4,
+       "type": "stat",
+       "title": "Container restarts",
+       "description": "In the selected time.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(changes_prometheus(container_start_time_seconds[$__range]))",
+         "legendFormat": "Restarts",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 5,
+       "type": "timeseries",
+       "title": "Memory of the nodes",
+       "description": "The dashed lines are the installed memory.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "node_memory_working_set_bytes",
+         "legendFormat": "{{node}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "machine_memory_bytes",
+         "legendFormat": "{{node}} installed"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-control-plane-1"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-node-1"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "orange"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-control-plane-1 installed"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-node-1 installed"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "orange"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 6,
+       "type": "timeseries",
+       "title": "CPU of the nodes",
+       "description": "Processor cores in use. Each node has two.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "rate(node_cpu_usage_seconds_total[$__rate_interval])",
+         "legendFormat": "{{node}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "decimals": 1,
+         "min": 0,
+         "max": 2,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false,
+          "axisLabel": "Cores"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-control-plane-1"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-node-1"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "orange"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-control-plane-1 installed"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "vm-node-1 installed"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "orange"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 7,
+       "type": "bargauge",
+       "title": "Biggest pods by memory",
+       "description": "Now. Select a bar to open the pod.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{pod!=\"\"})))",
+         "legendFormat": "{{pod}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "links": [
+          {
+           "title": "Open this pod",
+           "url": "/d/application?var-namespace=${__field.labels.namespace}&var-pod=${__field.labels.pod}&${__url_time_range}"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 8,
+       "type": "bargauge",
+       "title": "Biggest pods by CPU",
+       "description": "Processor cores, average of the last five minutes. Select a bar to open the pod.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{pod!=\"\"}[5m]))))",
+         "legendFormat": "{{pod}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 3,
+         "links": [
+          {
+           "title": "Open this pod",
+           "url": "/d/application?var-namespace=${__field.labels.namespace}&var-pod=${__field.labels.pod}&${__url_time_range}"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 9,
+       "type": "bargauge",
+       "title": "Volumes in use",
+       "description": "Red from 85%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sort_desc(1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)",
+         "legendFormat": "{{namespace}} / {{persistentvolumeclaim}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.85
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 10,
+       "type": "table",
+       "title": "Container restarts in the selected time",
+       "description": "Replacing a pod with a new one does not count as a restart.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (namespace, pod, container) (changes_prometheus(container_start_time_seconds[$__range])) > 0",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No restarts",
+         "custom": {
+          "align": "left"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Restarts"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 90
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Restarts",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "indexByName": {
+           "Value": 0,
+           "namespace": 1,
+           "pod": 2,
+           "container": 3
+          },
+          "renameByName": {
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "container": "Container",
+           "Value": "Restarts"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+  application.json: |
+    {
+     "uid": "application",
+     "title": "One application",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "type": "query",
+        "name": "namespace",
+        "label": "Namespace",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoria-metrics"
+        },
+        "query": {
+         "query": "label_values(container_memory_working_set_bytes{pod!=\"\"}, namespace)",
+         "refId": "namespace"
+        },
+        "definition": "label_values(container_memory_working_set_bytes{pod!=\"\"}, namespace)",
+        "refresh": 2,
+        "sort": 1
+       },
+       {
+        "type": "query",
+        "name": "pod",
+        "label": "Pod",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoria-metrics"
+        },
+        "query": {
+         "query": "label_values(container_memory_working_set_bytes{namespace=\"$namespace\"}, pod)",
+         "refId": "pod"
+        },
+        "definition": "label_values(container_memory_working_set_bytes{namespace=\"$namespace\"}, pod)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+         "text": "All",
+         "value": "$__all"
+        }
+       }
+      ]
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard",
+       "keepTime": true
+      }
+     ],
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 11,
+       "type": "stat",
+       "title": "Memory now",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(container_memory_working_set_bytes{namespace=\"$namespace\", pod=~\"$pod\"})",
+         "legendFormat": "Memory",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "noValue": "Not running"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 12,
+       "type": "stat",
+       "title": "CPU now",
+       "description": "Processor cores, average of the last five minutes.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"$namespace\", pod=~\"$pod\"}[5m]))",
+         "legendFormat": "CPU",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 3,
+         "noValue": "Not running"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 13,
+       "type": "stat",
+       "title": "Highest memory",
+       "description": "Highest sum in the selected time, up to the last full minute.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max_over_time(sum(container_memory_working_set_bytes{namespace=\"$namespace\", pod=~\"$pod\"})[$__range:1m])",
+         "legendFormat": "Memory",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "noValue": "Not running"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 14,
+       "type": "stat",
+       "title": "Container restarts",
+       "description": "In the selected time.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(changes_prometheus(container_start_time_seconds{namespace=\"$namespace\", pod=~\"$pod\"}[$__range]))",
+         "legendFormat": "Restarts",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 15,
+       "type": "timeseries",
+       "title": "Memory",
+       "description": "One line for each container.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "container_memory_working_set_bytes{namespace=\"$namespace\", pod=~\"$pod\"}",
+         "legendFormat": "{{pod}} / {{container}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 16,
+       "type": "timeseries",
+       "title": "CPU",
+       "description": "Processor cores in use, one line for each container.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "rate(container_cpu_usage_seconds_total{namespace=\"$namespace\", pod=~\"$pod\"}[$__rate_interval])",
+         "legendFormat": "{{pod}} / {{container}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false,
+          "axisLabel": "Cores"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 17,
+       "type": "timeseries",
+       "title": "Restarts over time",
+       "description": "A bar for each step with a restart. Replacing a pod with a new one does not count.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "changes(container_start_time_seconds{namespace=\"$namespace\", pod=~\"$pod\"}[$__interval]) and container_start_time_seconds{namespace=\"$namespace\", pod=~\"$pod\"} offset $__interval",
+         "legendFormat": "{{pod}} / {{container}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "decimals": 0,
+         "min": 0,
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 80,
+          "lineWidth": 1,
+          "showPoints": "never",
+          "axisSoftMax": 1
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "showLegend": false,
+         "displayMode": "list",
+         "placement": "bottom"
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       },
+       "interval": "1m"
+      },
+      {
+       "id": 18,
+       "type": "table",
+       "title": "Container restarts in the selected time",
+       "description": "Replacing a pod with a new one does not count as a restart.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (namespace, pod, container) (changes_prometheus(container_start_time_seconds{namespace=\"$namespace\", pod=~\"$pod\"}[$__range])) > 0",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No restarts",
+         "custom": {
+          "align": "left"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Restarts"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 90
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Restarts",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "indexByName": {
+           "Value": 0,
+           "namespace": 1,
+           "pod": 2,
+           "container": 3
+          },
+          "renameByName": {
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "container": "Container",
+           "Value": "Restarts"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
