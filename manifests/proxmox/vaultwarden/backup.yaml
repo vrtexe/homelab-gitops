@@ -1,0 +1,134 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-s3
+  namespace: vaultwarden
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: backup-s3
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: AWS_ACCESS_KEY_ID
+      remoteRef:
+        key: backup/s3
+        property: access_key_id
+    - secretKey: AWS_SECRET_ACCESS_KEY
+      remoteRef:
+        key: backup/s3
+        property: secret_access_key
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vaultwarden-backup
+  namespace: vaultwarden
+spec:
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: vaultwarden-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # No fsGroup: kubelet would rewrite ownership and modes on the live volume
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # The volume is ReadWriteOnce
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: vaultwarden
+          initContainers:
+            # The database goes first, so every file it refers to is already on disk
+            - name: dump
+              image: docker.io/alpine/sqlite:3.54.1
+              command:
+                - sh
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  sqlite3 -readonly -cmd ".timeout 60000" /data/db.sqlite3 ".backup /backup/db.sqlite3"
+                  [ "$(sqlite3 /backup/db.sqlite3 'PRAGMA integrity_check')" = ok ]
+                  gzip /backup/db.sqlite3
+                  tar -czf /backup/files.tar.gz -C /data \
+                    --exclude './db.sqlite3*' --exclude ./lost+found --exclude ./tmp \
+                    --exclude ./icon_cache .
+              securityContext: &containerSecurityContext
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources: &resources
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: docker.io/rclone/rclone:1.76.0
+              command:
+                - sh
+                - -euc
+                - |
+                  dest="s3:homelab-backups/vaultwarden/$(date -u +%Y%m%dT%H%M%SZ)"
+                  rclone copy /backup/files.tar.gz "$dest" -v
+                  # Last and on its own: the monitoring takes the database as proof of a complete backup
+                  rclone copy /backup/db.sqlite3.gz "$dest" -v
+                  # Runs only after a good upload, so a broken job never expires the last backups
+                  rclone delete s3:homelab-backups/vaultwarden --min-age 30d -v
+              env:
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: RCLONE_CONFIG_S3_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_CONFIG_S3_REGION
+                  value: eu-frankfurt-1
+                - name: RCLONE_CONFIG_S3_ENDPOINT
+                  value: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+                - name: RCLONE_CONFIG_S3_NO_CHECK_BUCKET
+                  value: "true"
+              envFrom:
+                - secretRef:
+                    name: backup-s3
+              securityContext: *containerSecurityContext
+              resources: *resources
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: vaultwarden-data
+            - name: backup
+              emptyDir:
+                sizeLimit: 2Gi
