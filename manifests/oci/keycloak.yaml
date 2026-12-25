@@ -92,6 +92,10 @@ spec:
           volumeMounts:
             - name: theme
               mountPath: /opt/keycloak/themes/shoreline/login
+            - name: theme-account
+              mountPath: /opt/keycloak/themes/shoreline/account
+            - name: theme-admin
+              mountPath: /opt/keycloak/themes/shoreline/admin
       volumes:
         - name: theme
           configMap:
@@ -104,6 +108,46 @@ spec:
               - {key: mark.svg, path: resources/img/mark.svg}
               - {key: shore.svg, path: resources/img/shore.svg}
               - {key: shore-night.svg, path: resources/img/shore-night.svg}
+        - name: theme-account
+          projected:
+            sources:
+              - configMap:
+                  name: keycloak-theme-shoreline
+                  items:
+                    - {key: inter.woff2, path: resources/fonts/inter.woff2}
+              - configMap:
+                  name: keycloak-theme-shoreline-console
+                  items:
+                    - {key: account.css, path: resources/css/account.css}
+                    - {key: logo-light.svg, path: resources/img/logo-light.svg}
+                    - {key: logo.svg, path: resources/img/logo.svg}
+                    - {key: shore-night.svg, path: resources/img/shore-night.svg}
+                    - {key: shore.svg, path: resources/img/shore.svg}
+                    - {key: account-stars.svg, path: resources/img/stars.svg}
+                    - {key: account-theme.properties, path: theme.properties}
+        - name: theme-admin
+          projected:
+            sources:
+              - configMap:
+                  name: keycloak-theme-shoreline
+                  items:
+                    - {key: inter.woff2, path: resources/fonts/inter.woff2}
+              - configMap:
+                  name: keycloak-theme-shoreline-console
+                  items:
+                    - {key: admin.css, path: resources/css/admin.css}
+                    - {key: logo-light.svg, path: resources/img/logo-light.svg}
+                    - {key: logo.svg, path: resources/img/logo.svg}
+                    - {key: shore-night.svg, path: resources/img/shore-night.svg}
+                    - {key: shore.svg, path: resources/img/shore.svg}
+                    - {key: sky-cabin-night.svg, path: resources/img/sky-cabin-night.svg}
+                    - {key: sky-cabin.svg, path: resources/img/sky-cabin.svg}
+                    - {key: sky-ground-night.svg, path: resources/img/sky-ground-night.svg}
+                    - {key: sky-ground.svg, path: resources/img/sky-ground.svg}
+                    - {key: sky-hills-night.svg, path: resources/img/sky-hills-night.svg}
+                    - {key: sky-hills.svg, path: resources/img/sky-hills.svg}
+                    - {key: admin-stars.svg, path: resources/img/stars.svg}
+                    - {key: admin-theme.properties, path: theme.properties}
 ---
 apiVersion: v1
 kind: Service
