@@ -1,0 +1,99 @@
+# The other cluster carries an identical copy; change both.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: image-tag
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system"]
+    # Workloads and not Pods, so that the warning reaches whoever applies the manifest.
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments", "statefulsets", "daemonsets"]
+        # The default, written out: Argo CD would show a filled-in list field as a difference.
+        scope: "*"
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs", "cronjobs"]
+        scope: "*"
+  variables:
+    # dyn() because the type checker tests the expression against all five kinds.
+    - name: podSpec
+      expression: >-
+        object.kind == 'CronJob'
+        ? dyn(object).spec.jobTemplate.spec.template.spec
+        : dyn(object).spec.template.spec
+    # The pattern allows no slash after the colon, so a registry port is not taken for a tag.
+    - name: offenders
+      expression: >-
+        (variables.podSpec.containers + variables.podSpec.?initContainers.orValue([]))
+        .filter(c, !(c.image.contains('@') ||
+        (c.image.matches(':[^:/]+$') && !c.image.endsWith(':latest'))))
+  validations:
+    - expression: variables.offenders.size() == 0
+      messageExpression: >-
+        'image needs a tag other than latest, or a digest: ' +
+        variables.offenders.map(c, c.name + ' (' + c.image + ')').join(', ')
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: image-tag
+spec:
+  policyName: image-tag
+  validationActions: [Warn, Audit]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: memory-limit
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: ["kube-system"]
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments", "statefulsets", "daemonsets"]
+        scope: "*"
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs", "cronjobs"]
+        scope: "*"
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'CronJob'
+        ? dyn(object).spec.jobTemplate.spec.template.spec
+        : dyn(object).spec.template.spec
+    - name: offenders
+      expression: >-
+        (variables.podSpec.containers + variables.podSpec.?initContainers.orValue([]))
+        .filter(c, !c.?resources.?limits.?memory.hasValue())
+  validations:
+    - expression: variables.offenders.size() == 0
+      messageExpression: >-
+        'containers without a memory limit: ' +
+        variables.offenders.map(c, c.name).join(', ')
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: memory-limit
+spec:
+  policyName: memory-limit
+  validationActions: [Warn, Audit]
