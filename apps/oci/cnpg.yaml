@@ -11,6 +11,11 @@ spec:
     targetRevision: 0.30.0
     helm:
       releaseName: cnpg
+      valuesObject:
+        resources:
+          requests:
+            cpu: 5m
+            memory: 50Mi
   destination:
     server: https://92.5.182.161:6443
     namespace: cnpg-system
