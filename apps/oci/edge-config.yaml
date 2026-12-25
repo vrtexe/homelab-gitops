@@ -3,6 +3,9 @@ kind: Application
 metadata:
   name: oci-edge-config
   namespace: argocd
+  annotations:
+    # Ignores the defaults the API server fills in on Gateway resources
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
 spec:
   project: default
   source:
