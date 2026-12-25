@@ -61,6 +61,21 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: ntfy
+        group: home
+        url: https://ntfy.home.vrtexe.com/v1/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].healthy == true"
+        # No alert: ntfy cannot report its own failure
+      - name: homepage
+        group: home
+        url: https://start.home.vrtexe.com/api/healthcheck
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: keycloak
         group: cloud
         url: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration

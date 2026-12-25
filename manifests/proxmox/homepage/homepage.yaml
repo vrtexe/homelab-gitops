@@ -1,0 +1,314 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homepage
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-config
+  namespace: homepage
+data:
+  settings.yaml: |
+    title: Start
+    description: Start page
+    # Light and dark are both in custom.css, because Homepage does not follow the device by itself
+    theme: light
+    color: slate
+    headerStyle: clean
+    target: _self
+    hideVersion: true
+    # A failed check shows no value, instead of the internal address it asked
+    hideErrors: true
+    disableUpdateCheck: true
+    disableIndexing: true
+    quicklaunch:
+      hideInternetSearch: true
+      hideVisitURL: true
+    layout:
+      Every day:
+        style: row
+        columns: 3
+      Operate:
+        style: row
+        columns: 3
+      Public:
+        style: row
+        columns: 3
+
+  # No icons: Homepage lets the browser fetch them from a public CDN.
+  # Health comes from Gatus as a badge, because its other answers contain addresses and error texts.
+  services.yaml: |
+    - Every day:
+        - Passwords:
+            href: https://vaultwarden.home.vrtexe.com
+            description: Needs VPN
+            widget: &health
+              type: customapi
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_vaultwarden/health/badge.shields
+              refreshInterval: 60000
+              mappings:
+                - field: message
+                  label: Health
+                  remap:
+                    - value: up
+                      to: Healthy
+                    - value: down
+                      to: Failing
+                    - any: true
+                      to: Unknown
+              highlight:
+                Health:
+                  string:
+                    - level: good
+                      when: equals
+                      value: Healthy
+                    - level: danger
+                      when: equals
+                      value: Failing
+        - Code:
+            href: https://git.home.vrtexe.com
+            description: Needs VPN
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_forgejo/health/badge.shields
+        - Alerts:
+            href: https://ntfy.home.vrtexe.com
+            description: Needs VPN
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_ntfy/health/badge.shields
+    - Operate:
+        - Status:
+            href: https://status.home.vrtexe.com
+            description: Needs VPN
+        - Deployments:
+            href: https://argocd.home.vrtexe.com
+            description: Needs VPN
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_argocd/health/badge.shields
+        - Secrets:
+            href: https://vault.home.vrtexe.com
+            description: Needs VPN
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_openbao/health/badge.shields
+        - Server:
+            href: https://proxmox.home.vrtexe.com
+            description: Needs VPN
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/home_proxmox/health/badge.shields
+        - Logins:
+            href: https://auth.cloud.vrtexe.com/admin/homelab/console/
+            description: Opens anywhere
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_keycloak/health/badge.shields
+        - VPN:
+            description: No page
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_headscale/health/badge.shields
+    - Public:
+        - My account:
+            href: https://auth.cloud.vrtexe.com/realms/homelab/account/
+            description: Opens anywhere
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_keycloak/health/badge.shields
+        - Demo:
+            href: https://demo.cloud.vrtexe.com
+            description: Opens anywhere
+            widget:
+              <<: *health
+              url: http://gatus.monitoring.svc/api/v1/endpoints/cloud_demo/health/badge.shields
+
+  custom.css: |
+    /* Colours of the Shoreline login page. Homepage's light theme takes its text and line colours from this scale. */
+    html.theme-slate { --bg: #fff; --surface: #fff; --hover: #f1f3f7; --line: #b9c0cf; --ink: #14213d; --muted: #59627a; --danger: #b3261e; --ok: #2f6f4f; --hill: #14213d; --shore: clamp(5rem, 14vw, 10rem);
+      --color-50: 255 255 255; --color-100: 241 243 247; --color-200: 241 243 247; --color-300: 185 192 207; --color-400: 89 98 122; --color-500: 89 98 122; --color-600: 89 98 122; --color-700: 20 33 61; --color-800: 20 33 61; --color-900: 20 33 61; }
+    @media (prefers-color-scheme: dark) {
+      html.theme-slate { color-scheme: dark; --bg: #0b0b0c; --surface: #141416; --hover: #1f1f22; --line: #34343a; --ink: #f4f4f5; --muted: #a0a0a8; --danger: #ff9a8f; --ok: #8fd0ad; --hill: #1c2642;
+        --color-50: 11 11 12; --color-100: 20 20 22; --color-200: 31 31 34; --color-300: 52 52 58; --color-400: 160 160 168; --color-500: 160 160 168; --color-600: 160 160 168; --color-700: 244 244 245; --color-800: 244 244 245; --color-900: 244 244 245; }
+    }
+    html body { background: var(--bg); font-family: Inter, system-ui, sans-serif; letter-spacing: 0; }
+
+    /* One row per service: name on the left, health on the right */
+    .service-card { display: flex; align-items: center; min-height: 3.75rem; padding: 0 .75rem 0 .25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; box-shadow: none; color: var(--ink); }
+    .service-card:has(a):hover { background: var(--hover); border-color: var(--muted); }
+    .service-card:has(a:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .service-card a:focus-visible { outline: none; }
+    .service-title { flex: 1; }
+    .service-name { font-size: 1rem; font-weight: 500; }
+    .service-description { font-size: .8125rem; font-weight: 400; color: var(--muted); }
+    .service-container { width: auto; pointer-events: none; }
+    .service-card .service-block { flex: none; flex-direction: row; margin: 0; padding: 0; background: none; color: var(--muted); }
+    .service-block-value { font-size: .875rem; font-weight: 400; }
+    .service-block-value::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-inline-end: .5rem; border-radius: 50%; border: 1.5px solid currentcolor; }
+    .service-block[data-highlight-level=good] .service-block-value::before { background: var(--ok); border-color: var(--ok); }
+    .service-block[data-highlight-level=danger] .service-block-value { color: var(--danger); font-weight: 600; }
+    .service-block[data-highlight-level=danger] .service-block-value::before { background: currentcolor; }
+    .service-block-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+    /* The house mark on top and the shore below, both from the login page */
+    #information-widgets::before { content: ""; width: 3rem; height: 3rem; margin: 2rem auto 0; background: var(--ink); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cmask id='m'%3E%3Cpath fill='%23fff' d='M24 3 45 20v21a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V20Z'/%3E%3Cpath stroke='%23000' stroke-width='3.4' stroke-linecap='round' d='M13 26h15M13 35h15'/%3E%3Ccircle cx='35' cy='26' r='2.3'/%3E%3Ccircle cx='35' cy='35' r='2.3'/%3E%3C/mask%3E%3Cpath mask='url(%23m)' d='M0 0h48v48H0z'/%3E%3C/svg%3E") center / contain no-repeat; }
+    #footer { display: none; }
+    #inner_wrapper > .container { max-width: 64rem; height: auto; min-height: calc(100dvh - var(--shore)); }
+    #inner_wrapper::after { content: ""; display: block; height: var(--shore); background: var(--hill); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 330 2400 270'%3E%3Cpath d='M0 505C300 470 560 520 860 500S1250 455 1500 480S2050 530 2400 490V600H0Z'/%3E%3Cpath fill-rule='evenodd' d='M1300 485v-62l52-40 52 40v62zM1320 437v25h24v-25zM1361 437v25h24v-25z'/%3E%3Cpath d='M1378 430v-56h14v56zM1130 364L1153.6 482H1106.4ZM1180 392L1197.6 480H1162.4ZM1235 346L1261.4 478H1208.6ZM1450 378L1470.8 482H1429.2ZM1500 410L1515.2 486H1484.8ZM640 416L659.2 512H620.8ZM690 442L704 512H676ZM1870 400L1892 510H1848ZM1925 434L1941 514H1909Z'/%3E%3C/svg%3E") 56% 100% / cover no-repeat; }
+
+  custom.js: ""
+  # Homepage stops at the start if one of its files is missing
+  widgets.yaml: "[]"
+  bookmarks.yaml: "[]"
+  docker.yaml: ""
+  kubernetes.yaml: ""
+  proxmox.yaml: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage
+  template:
+    metadata:
+      labels:
+        app: homepage
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:v2.11.0
+          env:
+            # Homepage refuses every other host name
+            - name: HOMEPAGE_ALLOWED_HOSTS
+              value: start.home.vrtexe.com
+            - name: LOG_TARGETS
+              value: stdout
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost:3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            # No subPath: Homepage notices a change of the ConfigMap
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: homepage-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  selector:
+    app: homepage
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - start.home.vrtexe.com
+  rules:
+    # Shows the load of the node, and the page does not use it. No backend answers 500
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/widgets/resources
+    - backendRefs:
+        - name: homepage
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  endpointSelector:
+    matchLabels:
+      app: homepage
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  # Its request forwarder had several security holes, so it reaches Gatus and nothing else
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app: gatus
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
