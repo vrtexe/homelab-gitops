@@ -1,0 +1,44 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: frp
+spec:
+  forProvider:
+    clientId: frp
+    name: frp
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # The gateway needs only the login, so its tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/frp/frp-login.yaml
+    clientSecretSecretRef:
+      name: frp-oidc
+      namespace: frp
+      key: client-secret
+    validRedirectUris:
+      - https://frp.home.vrtexe.com/oauth2/callback
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: frp-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open the page too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: frp
+  providerConfigRef:
+    name: default

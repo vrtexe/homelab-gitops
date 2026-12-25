@@ -25,6 +25,15 @@ data:
     localIP = "demo-app.frp.svc"
     localPort = 80
     customDomains = ["demo.cloud.vrtexe.com"]
+
+    # The web page of frps, offered by the container "dashboard" in manifests/oci/frps-anubis.yaml
+    [[visitors]]
+    name = "frps-dashboard-visitor"
+    type = "stcp"
+    serverName = "frps-dashboard"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    bindAddr = "0.0.0.0"
+    bindPort = 7500
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -51,6 +60,16 @@ spec:
         - name: frpc
           image: ghcr.io/fatedier/frpc:v0.72.1
           args: ["-c", "/etc/frp/frpc.toml"]
+          env:
+            - name: FRP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: frp-auth
+                  key: token
+          ports:
+            - name: dashboard
+              containerPort: 7500
+              protocol: TCP
           volumeMounts:
             - name: config
               mountPath: /etc/frp/frpc.toml
