@@ -15,7 +15,8 @@ data:
           failure-threshold: 3
           success-threshold: 2
           send-on-resolved: true
-          minimum-reminder-interval: 24h
+          # ntfy keeps a message for 12 hours. Hourly results and heartbeats can add an hour to the 10.
+          minimum-reminder-interval: 10h
 
     # Checked through their host names, so the gateway and the certificate are tested too.
     # cert-manager renews 30 days before expiry, so 10 days left means that renewal is failing.
