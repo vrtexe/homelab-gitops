@@ -10,6 +10,13 @@ metadata:
   namespace: capi-system
 spec:
   version: v1.15.1
+  deployment:
+    containers:
+      - name: manager
+        resources:
+          requests:
+            cpu: 5m
+            memory: 40Mi
 ---
 apiVersion: v1
 kind: Namespace
@@ -23,6 +30,17 @@ metadata:
   namespace: cabpt-system
 spec:
   version: v0.6.13
+  deployment:
+    containers:
+      - name: manager
+        # Replaces the provider's whole resources block, so the unchanged values are repeated
+        resources:
+          requests:
+            cpu: 10m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 500Mi
 ---
 apiVersion: v1
 kind: Namespace
@@ -36,6 +54,17 @@ metadata:
   namespace: cacppt-system
 spec:
   version: v0.5.14
+  deployment:
+    containers:
+      - name: manager
+        # Replaces the provider's whole resources block, so the unchanged values are repeated
+        resources:
+          requests:
+            cpu: 10m
+            memory: 128Mi
+          limits:
+            cpu: "1"
+            memory: 500Mi
 ---
 apiVersion: v1
 kind: Namespace
@@ -51,3 +80,10 @@ spec:
   version: v0.26.0
   configSecret:
     name: capoci-variables
+  deployment:
+    containers:
+      - name: manager
+        resources:
+          requests:
+            cpu: 5m
+            memory: 30Mi
