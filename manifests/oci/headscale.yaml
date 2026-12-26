@@ -88,6 +88,12 @@ data:
           # The VPN device "blocky" (blocky.yaml). It gets a new address when its Secret tailscale-state
           # is lost. No second server: devices would ask both, and the ads would come back
           - 100.64.0.3
+        # Devices find Headscale without Blocky. Otherwise they all stay without DNS after a restart of
+        # both, and a change made here does not reach them
+        split:
+          cloud.vrtexe.com:
+            - 1.1.1.1
+            - 9.9.9.9
       search_domains: []
       extra_records: []
 
