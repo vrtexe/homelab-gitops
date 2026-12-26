@@ -50,6 +50,8 @@ gitea:
       existingSecret: forgejo-oidc
       autoDiscoverUrl: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
       scopes: "openid email profile"
+      groupClaimName: groups
+      adminGroup: admins
   config:
     APP_NAME: "Homelab Forgejo"
     database:
