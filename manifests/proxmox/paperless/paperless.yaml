@@ -62,7 +62,7 @@ spec:
             source: password
             target: PAPERLESS_ADMIN_PASSWORD
 ---
-# Read only at the start. After a change: kubectl -n paperless rollout restart deployment paperless
+# Read only at the start. After a change, Reloader restarts Paperless
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -100,6 +100,8 @@ kind: Deployment
 metadata:
   name: paperless
   namespace: paperless
+  annotations:
+    configmap.reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   # The volume is ReadWriteOnce, a rolling update would deadlock

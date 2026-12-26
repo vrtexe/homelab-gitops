@@ -5,7 +5,7 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
 ---
-# After a change: kubectl -n it-tools rollout restart deployment it-tools
+# After a change, Reloader restarts IT-Tools
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -24,6 +24,8 @@ kind: Deployment
 metadata:
   name: it-tools
   namespace: it-tools
+  annotations:
+    configmap.reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:

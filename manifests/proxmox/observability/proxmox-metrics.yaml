@@ -18,7 +18,7 @@ metadata:
   name: proxmox-metrics
   namespace: observability
 data:
-  # The exporter reads this only when it starts. After a change: kubectl -n observability rollout restart deployment proxmox-metrics
+  # The exporter reads this only when it starts. After a change, Reloader restarts it
   config.yaml: |
     modules:
       # /cluster/resources: the host, its virtual machines and its storages in one answer
@@ -154,6 +154,8 @@ kind: Deployment
 metadata:
   name: proxmox-metrics
   namespace: observability
+  annotations:
+    configmap.reloader.stakater.com/auto: "true"
 spec:
   replicas: 1
   selector:

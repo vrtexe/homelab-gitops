@@ -2,7 +2,7 @@
 # https://share.cloud.vrtexe.com/<name>. The way there: "share-public" in frp/frpc-demo.yaml and in oci/frps-anubis.yaml.
 # https://share.home.vrtexe.com lists the folder with these addresses, at home and in the VPN only.
 # Not a container of the FileBrowser pod, which would give the public server the network of FileBrowser.
-# Caddy reads this only at the start. After a change: kubectl -n filebrowser rollout restart deployment share
+# Caddy reads this only at the start. After a change, Reloader restarts it
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -56,6 +56,8 @@ kind: Deployment
 metadata:
   name: share
   namespace: filebrowser
+  annotations:
+    configmap.reloader.stakater.com/reload: share-config
 spec:
   replicas: 1
   strategy:
