@@ -14,5 +14,8 @@ spec:
             app: frpc
       toPorts:
         - ports:
-            - port: "80"
+            - port: "8080"
               protocol: TCP
+  # An empty rule: no outgoing connections, not even DNS
+  egress:
+    - {}

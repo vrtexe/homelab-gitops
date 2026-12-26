@@ -64,6 +64,32 @@ spec:
         - ports:
             - port: "7500"
               protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # frps on the Oracle server
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "7000"
+              protocol: TCP
+    # The local service of frpc-demo.yaml. A new one there needs a rule here
+    - toEndpoints:
+        - matchLabels:
+            app: demo-app
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
