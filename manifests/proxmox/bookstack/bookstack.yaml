@@ -1,0 +1,411 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookstack
+  annotations:
+    # Deleting the namespace would delete the claim below
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bookstack-data
+  namespace: bookstack
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Every secret below gets its own value
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: bookstack
+  namespace: bookstack
+spec:
+  # BookStack accepts an APP_KEY of exactly 32 characters
+  length: 32
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: bookstack-oidc
+  namespace: bookstack
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: bookstack-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: bookstack
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: bookstack-db
+  namespace: bookstack
+spec:
+  # MariaDB reads the password only when it creates the database, so it must not rotate
+  refreshPolicy: CreatedOnce
+  target:
+    name: bookstack-db
+    creationPolicy: Owner
+    template:
+      data:
+        password: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: bookstack
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: bookstack-app-key
+  namespace: bookstack
+spec:
+  # Encrypts second factors, so it must not rotate. The backup has a copy
+  refreshPolicy: CreatedOnce
+  target:
+    name: bookstack-app-key
+    # With Owner, a key restored by hand would be replaced by a new one
+    creationPolicy: Orphan
+    template:
+      data:
+        app-key: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: bookstack
+---
+# Read only at the start. After a change: kubectl -n bookstack rollout restart deployment bookstack
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bookstack-config
+  namespace: bookstack
+data:
+  functions.php: |
+    <?php
+
+    use BookStack\Facades\Theme;
+    use BookStack\Theming\ThemeEvents;
+
+    // BookStack itself lets in every Keycloak user, so each login passes this check of the group
+    Theme::listen(ThemeEvents::OIDC_ID_TOKEN_PRE_VALIDATE, function (array $claims) {
+        abort_unless(in_array('/admins', $claims['groups'] ?? [], true), 403);
+
+        // The name of the role in BookStack
+        return ['groups' => ['admin']] + $claims;
+    });
+  uploads.ini: |
+    ; The image stops at 10 MB, but BookStack offers 50 MB
+    upload_max_filesize = 50M
+    post_max_size = 51M
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookstack
+  namespace: bookstack
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bookstack
+  template:
+    metadata:
+      labels:
+        app: bookstack
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Keeps running next to BookStack: it starts first and stops last
+        - name: db
+          image: docker.io/library/mariadb:11.8.10
+          restartPolicy: Always
+          args: [--innodb-buffer-pool-size=32M]
+          env:
+            - name: MARIADB_DATABASE
+              value: bookstack
+            - name: MARIADB_USER
+              value: bookstack
+            - name: MARIADB_PASSWORD
+              valueFrom: &dbPassword
+                secretKeyRef:
+                  name: bookstack-db
+                  key: password
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom: *dbPassword
+            - name: MARIADB_ROOT_HOST
+              value: localhost
+          ports:
+            - name: mariadb
+              containerPort: 3306
+              protocol: TCP
+          startupProbe:
+            exec:
+              command: [healthcheck.sh, --connect]
+            periodSeconds: 2
+            failureThreshold: 150
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+              subPath: db
+            - name: tmp
+              mountPath: /run/mysqld
+              subPath: mysqld
+            - name: tmp
+              mountPath: /tmp
+              subPath: db
+      containers:
+        - name: bookstack
+          image: docker.io/solidnerd/bookstack:26.12.1
+          command:
+            - sh
+            - -ec
+            - |
+              mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views
+              php artisan migrate --force
+              # Takes the well-known password from admin@admin.com before the first request. 2 = already done
+              php artisan bookstack:create-admin --initial --external-auth-id=none || [ $? = 2 ]
+              # A photo needs up to 256 MB, so the number of workers sets the memory limit
+              exec apache2-foreground -c 'MaxRequestWorkers 3' -c 'KeepAlive Off'
+          env:
+            - name: APP_URL
+              value: https://wiki.home.vrtexe.com
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookstack-app-key
+                  key: app-key
+            - name: APP_THEME
+              value: homelab
+            - name: DB_HOST
+              value: 127.0.0.1
+            - name: DB_DATABASE
+              value: bookstack
+            - name: DB_USERNAME
+              value: bookstack
+            - name: DB_PASSWORD
+              valueFrom: *dbPassword
+            - name: AUTH_METHOD
+              value: oidc
+            - name: AUTH_AUTO_INITIATE
+              value: "true"
+            - name: OIDC_NAME
+              value: Keycloak
+            - name: OIDC_ISSUER
+              value: https://auth.cloud.vrtexe.com/realms/homelab
+            - name: OIDC_ISSUER_DISCOVER
+              value: "true"
+            - name: OIDC_CLIENT_ID
+              value: bookstack
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bookstack-oidc
+                  key: client-secret
+            - name: OIDC_USER_TO_GROUPS
+              value: "true"
+            # No pictures from Gravatar
+            - name: DISABLE_EXTERNAL_SERVICES
+              value: "true"
+            - name: DRAWIO
+              value: "true"
+            # Images need a login too
+            - name: STORAGE_TYPE
+              value: local_secure
+            - name: LOG_CHANNEL
+              value: stderr
+            - name: APACHE_PID_FILE
+              value: /tmp/apache2.pid
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            timeoutSeconds: 5
+          securityContext:
+            runAsUser: 33
+            runAsGroup: 33
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/www/bookstack/storage/uploads
+              subPath: storage/uploads
+            # Only the logo of the site ends up here
+            - name: data
+              mountPath: /var/www/bookstack/public/uploads
+              subPath: public/uploads
+            - name: tmp
+              mountPath: /var/www/bookstack/storage/framework
+              subPath: framework
+            - name: tmp
+              mountPath: /var/www/bookstack/bootstrap/cache
+              subPath: bootstrap
+            - name: tmp
+              mountPath: /tmp
+              subPath: bookstack
+            - name: config
+              mountPath: /var/www/bookstack/themes/homelab/functions.php
+              subPath: functions.php
+            - name: config
+              mountPath: /usr/local/etc/php/conf.d/uploads.ini
+              subPath: uploads.ini
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: bookstack-data
+        - name: config
+          configMap:
+            name: bookstack-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bookstack
+  namespace: bookstack
+spec:
+  selector:
+    app: bookstack
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    # For the backup job
+    - name: mariadb
+      port: 3306
+      targetPort: mariadb
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bookstack
+  namespace: bookstack
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - wiki.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: bookstack
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bookstack
+  namespace: bookstack
+spec:
+  endpointSelector:
+    matchLabels:
+      app: bookstack
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app: bookstack-backup
+      toPorts:
+        - ports:
+            - port: "3306"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Keycloak, for the login
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

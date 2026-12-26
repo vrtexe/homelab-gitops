@@ -120,6 +120,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: bookstack
+        group: home
+        url: https://wiki.home.vrtexe.com/status
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: grafana
         group: home
         url: https://grafana.home.vrtexe.com/api/health
@@ -419,6 +426,11 @@ data:
             success-threshold: 1
             description: "The status page shows whether the backup is missing, too old, or was not checked."
       - name: forgejo
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: bookstack
         group: backups
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat

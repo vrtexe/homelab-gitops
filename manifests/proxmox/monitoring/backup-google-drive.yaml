@@ -139,6 +139,7 @@ data:
 
       copy openbao newest openbao '*'
       copy forgejo newest forgejo files.tar.gz.age
+      copy bookstack newest bookstack db.sql.gz.age
       copy headscale newest headscale db.sqlite.age
       copy keycloak postgres cnpg/pg-shared-2
       copy readeck newest readeck db.sqlite3.gz.age

@@ -148,6 +148,8 @@
 
     // Even minor versions are the stable line
     { matchDepNames: ["nginx"], allowedVersions: "/^\\d+\\.\\d*[02468]([.-]|$)/" },
+    // The line with long-term support
+    { matchDepNames: ["docker.io/library/mariadb"], allowedVersions: "/^11\\.8\\./" },
 
     // One line at a time: patches are proposed, a new minor needs a tick in the Dependency Dashboard
     {
@@ -155,6 +157,7 @@
         "docker.io/envoyproxy/gateway-helm",
         "crossplane",
         "quay.io/keycloak/keycloak",
+        "docker.io/solidnerd/bookstack",
         "quay.io/openbao/openbao",
         "ghcr.io/openbao/charts/openbao",
         "cloudnative-pg",
@@ -211,6 +214,10 @@
     {
       matchDepNames: ["FiloSottile/age"],
       prHeader: "Merging puts this live within minutes. Check that AGE_SHA256 changed as well, because the backups stop on a wrong checksum.",
+    },
+    {
+      matchDepNames: ["docker.io/solidnerd/bookstack"],
+      prHeader: "Merging puts this live within minutes. Read the upgrade notes and check the last backup first. Afterwards, check that a user outside the group admins still gets 403 at the login.",
     },
     {
       matchDepNames: ["VictoriaMetrics/victorialogs-datasource"],

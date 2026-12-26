@@ -1,0 +1,177 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup-s3
+  namespace: bookstack
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: backup-s3
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: AWS_ACCESS_KEY_ID
+      remoteRef:
+        key: backup/s3
+        property: access_key_id
+    - secretKey: AWS_SECRET_ACCESS_KEY
+      remoteRef:
+        key: backup/s3
+        property: secret_access_key
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bookstack-backup
+  namespace: bookstack
+spec:
+  schedule: "45 3 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app: bookstack-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # No fsGroup: kubelet would rewrite ownership and modes on the live volume
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 33
+            runAsGroup: 33
+            seccompProfile:
+              type: RuntimeDefault
+          # The volume is ReadWriteOnce
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app: bookstack
+          initContainers:
+            # The database goes first, so every file it refers to is already on disk
+            - name: dump
+              # The same version as the database in bookstack.yaml
+              image: docker.io/library/mariadb:11.8.10
+              command:
+                - sh
+                - -euc
+                - |
+                  mariadb-dump -h bookstack -u bookstack --single-transaction --result-file=/work/db.sql bookstack
+                  # A new BookStack without any login can be dumped too
+                  [ "$(mariadb -h bookstack -u bookstack -Ne "SELECT count(*) FROM users WHERE external_auth_id NOT IN ('', 'none')" bookstack)" -gt 0 ]
+              env:
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bookstack-db
+                      key: password
+              securityContext: &containerSecurityContext
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources: &resources
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                # Holds the readable copies, so the upload does not mount it
+                - name: work
+                  mountPath: /work
+            - name: encrypt
+              image: docker.io/rclone/rclone:1.76.1
+              command:
+                - sh
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  cd /work
+                  # Rides out an outage of GitHub, until activeDeadlineSeconds
+                  until wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" &&
+                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c; do sleep 30; done
+                  tar -xzf age.tar.gz --strip-components 1 age/age
+                  gzip -c db.sql | ./age -r "$AGE_RECIPIENT" -o /backup/db.sql.gz.age
+                  tar -cz -C /data storage public | ./age -r "$AGE_RECIPIENT" -o /backup/files.tar.gz.age
+                  printf %s "$APP_KEY" | ./age -r "$AGE_RECIPIENT" -o /backup/app-key.age
+              env:
+                - name: APP_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: bookstack-app-key
+                      key: app-key
+                - name: AGE_VERSION
+                  value: v1.4.0
+                - name: AGE_SHA256
+                  value: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+                # Same key as in backup-google-drive.yaml; the private half is not in any cluster
+                - name: AGE_RECIPIENT
+                  value: age1pq1v89yt2q3cjsv336dvxyaudqvmmwyt5q2pukd5kpk7pwm5gn25865v2negkjlxnvv7eej09wtpyr3894s8jrdwh9lz64ah9nm6zdnqdxqvky4h8fnxw44x2g2zmz2h25szrcjff5xum90kq5q7duxhkjsk9yxrp0unnx2pa3t3x4mn6pc92mqxv68dsd50fdlfg2gcw33ssj08w47z4jpfudf0jyvyxncs9g6fxe2k3muwmzp8vdylxa8cwe52wc4zeld06yt7w9utnfjepk20fsxrxqljcpg5h3yvjpgh8v4x0wfuppwzk52lgn8dd8jjuyavy8fawvf2zyz2stx8zx3fd9g230xxnregdtqq4wxm0ctqr3j9s8y2jcqp47th36p0ahhxnjn3v5dxuh4d46qsew8hryqp8xqqq4s3xachct2v2g42z0505ehqcmv0fgcy259ln3kr2eshkqe8pv94x6a90qh7f4u53rueqwlhn9c9qennfygedzcqwuzjd34jrdpqz0p2kvj56m9mrwzv4avv4fua206laslvxcnrjdt0xg2dd068rrf7zw9s7zv64uftql4y6rfg48kyfga94aq4yx4r97yx8fv7j9zsdp8la55z2pe9avfh8a4yd54cfrn5yfh53eh04x69nvwvagsx6vxgqtq4gej0t578089sp02t2new2sg3esu8n7q9z4vx6uzg9p3n0zxryyq2a90j0m5rtrkucacv8tzr4rm0ndk274med47hyq6glzxdl3e9zjug2szvc2283gl4penwmnzz29s9z4urv04y4akchdppxdz9cxmpyg33jxps0xt5dnk3rcy9uysxx6mvzpv3emhx0kz4y62yvnnqeu42daz9esra9rvsrrswp8nxlhw0djkhnzu2tt8f82u0h3fwpejfgg269r9dcsnufdktqrqwhyr4fr8dj6nh4t4e63gf0greyr2kep4kyxfhnphch56g6ypxy2c62349zy8r8aclygyrgvz8zeq8r84vkgzj2m5acqqs0yp0w4m49rmppfnwwn8940jc73usprxdgmwqutu5n2nuk5nw2enrr35dvtevdaw9a526y995g9u2ceety9ttkz36kprg8nrv5y2c0gfzkmdjaep7ytgp9rqvjx9dt3yccl47v3zpmzv76jf2ksf5ptrqx86quxp4rrq9vvqpzmrv02swk08kdm4jgjxffq94ujcesn3532xq25jndezmwcr4e9wxrdgj9v4nxtrlj9j6rre3uklq7cl209q6wr40k9q0k25hn3vve430xyy3rxzgu342d6vf9fvq503mty6qrz45sygjsypjrgf4pps0gtarseh39nnwvd4d9fg2lhy9fxucwexuemtjyyj35sjsjhzv7f368yy6acs0h9jn2z8dyeugsp3r3y7qnqywkw8kydgwntj646f5wm4jg43dfckq49wrpsgjg825dmsuudns4955jend9pavxdws797kr35duwc9lvlv7egk6mgv535pszt452xhaelrdtnjjamgkqh5r3nt4wzw7v52d0gx6yazae8ycac3gehv9sfcp3e8v78sgj7pfsm6dkcwmqjylqeeyn6vjmkt33hgha39kamgccl8xwl9xrm9q989vh4pu4zkmaf4x4lrrxva5tux8lv3j50ywzug9edws4lsxc3y6p44uajnsl86v8e4z2hpv39exhtc88az9zk6j4jr2jq4w440jx6fftgnx73y4gh6hzdm544h78u9vrrcf60wgcvy5cvvzeszylzvmnm8gw6k3fvks2503szarh6j9f7rn2g57u40xkszz4w4fe2fz2un3n3srz8hfxt0752a5q5jy4zl83nj9dhqgln34ffzsge5ralwryjuf2elmr024g2y3htqqkq3q7rz9wuy7l6qu6yzw0x
+              securityContext: *containerSecurityContext
+              resources: *resources
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: upload
+              image: docker.io/rclone/rclone:1.76.1
+              command:
+                - sh
+                - -euc
+                - |
+                  dest="s3:homelab-backups/bookstack/$(date -u +%Y%m%dT%H%M%SZ)"
+                  rclone copy /backup "$dest" --exclude db.sql.gz.age -v
+                  # Last and on its own: the monitoring takes the database as proof of a complete backup
+                  rclone copy /backup/db.sql.gz.age "$dest" -v
+                  # Runs only after a good upload, so a broken job never expires the last backups.
+                  # Only a week, because every backup has all pictures. Google Drive keeps older ones
+                  rclone delete s3:homelab-backups/bookstack --min-age 7d -v
+              env:
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: RCLONE_CONFIG_S3_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_S3_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_S3_ENV_AUTH
+                  value: "true"
+                - name: RCLONE_CONFIG_S3_REGION
+                  value: eu-frankfurt-1
+                - name: RCLONE_CONFIG_S3_ENDPOINT
+                  value: https://fr6i4eqg7opa.compat.objectstorage.eu-frankfurt-1.oraclecloud.com
+                - name: RCLONE_CONFIG_S3_NO_CHECK_BUCKET
+                  value: "true"
+              envFrom:
+                - secretRef:
+                    name: backup-s3
+              securityContext: *containerSecurityContext
+              resources: *resources
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: bookstack-data
+            - name: work
+              emptyDir:
+                sizeLimit: 5Gi
+            - name: backup
+              emptyDir:
+                sizeLimit: 5Gi

@@ -1,0 +1,44 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: bookstack
+spec:
+  forProvider:
+    clientId: bookstack
+    name: BookStack
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Only the login is needed, so the tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/bookstack/bookstack.yaml
+    clientSecretSecretRef:
+      name: bookstack-oidc
+      namespace: bookstack
+      key: client-secret
+    validRedirectUris:
+      - https://wiki.home.vrtexe.com/oidc/callback
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: bookstack-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open BookStack too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: bookstack
+  providerConfigRef:
+    name: default

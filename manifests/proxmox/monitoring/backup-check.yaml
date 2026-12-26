@@ -117,6 +117,7 @@ spec:
                   done
                   check openbao openbao 8h '*'
                   check forgejo forgejo 26h files.tar.gz.age
+                  check bookstack bookstack 26h db.sql.gz.age
                   check headscale headscale 26h db.sqlite.age
                   # Not backup.info: Barman also uploads it when a backup starts or fails
                   check keycloak-base cnpg/pg-shared-2/base 26h 'data*.tar.gz'
