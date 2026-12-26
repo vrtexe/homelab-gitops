@@ -244,6 +244,67 @@ data:
         alerts:
           - type: ntfy
             description: "A container started three or more times within an hour."
+      # The number in the last line counts the figures that the three checks below read
+      - name: metrics-proxmox
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=max_over_time(up{job="proxmox"}[15m]) == 0
+          or absent_over_time(proxmox_host_memory_used_bytes[15m])
+          or count(count by (__name__, kind, storage) (last_over_time({__name__=~"proxmox_(host_memory|storage|pool_metadata)_used_bytes|proxmox_disk_(info|errors|temperature_celsius|life_used_percent)"}[15m]))) < 11
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "Figures from the Proxmox host are missing for 15 minutes. Its memory, storage and disk are not watched until they are back."
+      # About 80% is normal, because the two virtual machines own most of the memory
+      - name: proxmox-memory
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=min_over_time((proxmox_host_memory_used_bytes / proxmox_host_memory_bytes)[15m:1m]) > 0.9
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "More than 90% of the memory of the Proxmox host in use for 15 minutes. If it runs out, the host stops a virtual machine."
+      # The volumes together may be larger than the pool local-lvm, so it can fill up while each volume
+      # has space left. Then every write in both virtual machines hangs
+      - name: proxmox-storage
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=proxmox_storage_used_bytes / (proxmox_storage_bytes > 0) > 0.7
+          or proxmox_pool_metadata_used_bytes / proxmox_pool_metadata_bytes > 0.7
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "A storage of the Proxmox host is more than 70% full. When local-lvm is full, all writes of the cluster stop. A result with the label pool means its space for records."
+      # The errors are 0 today. Only new ones count, so that a single bad block does not alert for ever.
+      # The life counts up from 11 today, about 10 in three years. A jump means a fault or another disk
+      - name: proxmox-disk
+        group: nodes
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=proxmox_disk_info{health!~"PASSED|OK|UNKNOWN"}
+          or increase(proxmox_disk_errors[1d]) > 0
+          or proxmox_disk_life_used_percent >= 80
+          or range_over_time(proxmox_disk_life_used_percent[1d]) > 5
+          or min_over_time(proxmox_disk_temperature_celsius[30m]) > 65
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "The disk of the Proxmox host reports a fault, has new bad blocks in the last day, has used 80% of its write life or jumped by more than 5% in a day, or is hotter than 65 degrees for 30 minutes. Check the backups first."
       # Both nodes write a line at least every two minutes. Without this check, a collector
       # that stopped would leave the two checks below green
       - name: logs
