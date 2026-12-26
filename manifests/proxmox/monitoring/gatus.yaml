@@ -54,6 +54,13 @@ data:
           - "[STATUS] == 200"
           - "[CERTIFICATE_EXPIRATION] > 240h"
         alerts: *alerts
+      - name: bentopdf
+        group: home
+        url: https://bentopdf.home.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/

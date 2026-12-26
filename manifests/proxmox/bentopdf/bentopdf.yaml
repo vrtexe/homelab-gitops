@@ -1,0 +1,198 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bentopdf
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# BentoPDF works in the browser, but it loads parts of its program from two public sites, for
+# example to merge files. Here they come through this server, and the browser may talk to no other site.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bentopdf
+  namespace: bentopdf
+data:
+  start.sh: |
+    # Takes every other site out of the content security policy of the image
+    sed 's# https:[^ ;"]*##g' /etc/nginx/security-headers.conf > /tmp/security-headers.conf
+    sed "s/DNS_SERVER/$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)/" /config/parts.conf > /tmp/parts.conf
+    sed -e 's#/etc/nginx/security-headers.conf#/tmp/security-headers.conf#' \
+      -e '/server_name/a include /tmp/parts.conf;' /etc/nginx/nginx.conf > /tmp/nginx.conf
+    exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+  parts.conf: |
+    resolver DNS_SERVER valid=5m ipv6=off;
+    sub_filter_types application/javascript;
+    sub_filter_once off;
+    sub_filter https://cdn.jsdelivr.net/npm/ https://$host/npm/;
+    sub_filter https://rawcdn.githack.com/googlefonts/ https://$host/googlefonts/;
+    proxy_buffering off;
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    # Compressed answers would pass sub_filter unchanged
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header Cookie "";
+    proxy_set_header Referer "";
+    location ^~ /npm/ {
+      set $site cdn.jsdelivr.net;
+      proxy_pass https://$site;
+    }
+    # Fonts for text recognition
+    location ^~ /googlefonts/ {
+      set $site rawcdn.githack.com;
+      proxy_pass https://$site;
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bentopdf
+  namespace: bentopdf
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bentopdf
+  template:
+    metadata:
+      labels:
+        app: bentopdf
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bentopdf
+          # "simple" has all tools, without the advertising pages
+          image: docker.io/bentopdfteam/bentopdf-simple:2.8.12
+          command: [sh, -e, /config/start.sh]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: tmp
+              mountPath: /etc/nginx/tmp
+              subPath: nginx
+            - name: tmp
+              mountPath: /var/cache/nginx
+              subPath: cache
+      volumes:
+        - name: config
+          configMap:
+            name: bentopdf
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bentopdf
+  namespace: bentopdf
+spec:
+  selector:
+    app: bentopdf
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bentopdf
+  namespace: bentopdf
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - bentopdf.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: bentopdf
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bentopdf
+  namespace: bentopdf
+spec:
+  endpointSelector:
+    matchLabels:
+      app: bentopdf
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # The two sites in parts.conf. Their addresses change, so any public address, but nothing at home
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

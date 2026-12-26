@@ -1,6 +1,7 @@
 {
   "apps": [
     { "name": "Vaultwarden", "description": "Passwords", "url": "https://vaultwarden.home.vrtexe.com", "icon": "vaultwarden.svg", "group": "Cloud", "favourite": true, "check": "home_vaultwarden" },
+    { "name": "BentoPDF", "description": "PDF tools", "url": "https://bentopdf.home.vrtexe.com", "icon": "bentopdf.svg", "group": "Daily", "check": "home_bentopdf" },
     { "name": "Forgejo", "description": "Git", "url": "https://git.home.vrtexe.com", "icon": "forgejo.svg", "group": "Operate", "favourite": true, "check": "home_forgejo" },
     { "name": "ntfy", "description": "Alerts", "url": "https://ntfy.home.vrtexe.com", "icon": "ntfy.svg", "group": "Operate", "favourite": true, "check": "home_ntfy" },
     { "name": "Grafana", "description": "Graphs", "url": "https://grafana.home.vrtexe.com", "icon": "grafana.svg", "group": "Operate", "favourite": true, "check": "home_grafana" },
