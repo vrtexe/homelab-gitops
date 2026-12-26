@@ -1,0 +1,365 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: paperless
+  annotations:
+    # Deleting the namespace would delete the claim below
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-data
+  namespace: paperless
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: password
+  namespace: paperless
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: paperless
+    creationPolicy: Owner
+  dataFrom:
+    - sourceRef:
+        generatorRef: &password
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: password
+      rewrite:
+        - regexp:
+            source: password
+            target: PAPERLESS_SECRET_KEY
+    - sourceRef:
+        generatorRef: *password
+      rewrite:
+        - regexp:
+            source: password
+            target: PAPERLESS_ADMIN_PASSWORD
+---
+# Read only at the start. After a change: kubectl -n paperless rollout restart deployment paperless
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paperless-config
+  namespace: paperless
+data:
+  homelab.py: |
+    from allauth.socialaccount.signals import pre_social_login
+    from django.core.exceptions import PermissionDenied
+    from django.dispatch import receiver
+
+    from paperless.celery import app
+
+    # A document whose reading was cut off, for example by a power failure, is read again within an hour.
+    # Without this it stays behind on the volume, and nobody is told
+    app.conf.task_annotations = {"documents.tasks.consume_file": {"acks_late": True}}
+
+
+    # Paperless has no setting that limits the login to a group
+    @receiver(pre_social_login)
+    def admins_only(sociallogin, **kwargs):
+        claims = sociallogin.account.extra_data
+        # The login of the phone app does not nest the claims
+        if "/admins" not in claims.get("id_token", claims).get("groups", []):
+            raise PermissionDenied
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: paperless
+  template:
+    metadata:
+      labels:
+        app: paperless
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes would set PAPERLESS_PORT to the address of the Service
+      enableServiceLinks: false
+      # A normal stop finishes the document that is being read
+      terminationGracePeriodSeconds: 300
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: macedonian
+          image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+          command: [sh, -c, gunzip -c /packed/mkd.traineddata.gz > /language/mkd.traineddata]
+          securityContext: &containerSecurityContext
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: packed-language
+              mountPath: /packed
+              readOnly: true
+            - name: language
+              mountPath: /language
+        # Holds the waiting documents. On the volume, so that they survive a restart
+        - name: valkey
+          image: docker.io/valkey/valkey:9.2.2-alpine
+          restartPolicy: Always
+          args: [valkey-server, --bind, 127.0.0.1, --save, "", --appendonly, "yes", --appenddirname, valkey]
+          securityContext: *containerSecurityContext
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: paperless
+          image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+          env:
+            - name: S6_READ_ONLY_ROOT
+              value: "1"
+            # An emptyDir is writable for everybody, which the start program of the image refuses otherwise
+            - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
+              value: "1"
+            - name: PAPERLESS_URL
+              value: https://paperless.home.vrtexe.com
+            - name: PAPERLESS_COOKIE_SECURE
+              value: "true"
+            - name: PAPERLESS_DATA_DIR
+              value: /data/data
+            - name: PAPERLESS_MEDIA_ROOT
+              value: /data/media
+            # Uploads wait here until they are read
+            - name: PAPERLESS_SCRATCH_DIR
+              value: /data/scratch
+
+            - name: PAPERLESS_OCR_LANGUAGE
+              value: mkd+eng+deu
+            - name: PAPERLESS_THREADS_PER_WORKER
+              value: "1"
+            # No shared folder and no mailbox
+            - name: PAPERLESS_CONSUMER_DISABLE
+              value: "true"
+            - name: PAPERLESS_EMAIL_TASK_CRON
+              value: disable
+
+            # Login: only Keycloak, and only its group "admins", see homelab.py
+            - name: PYTHONPATH
+              value: /config
+            - name: PAPERLESS_APPS
+              value: allauth.socialaccount.providers.openid_connect,homelab
+            - name: PAPERLESS_SOCIALACCOUNT_PROVIDERS
+              value: >-
+                {"openid_connect": {"OAUTH_PKCE_ENABLED": true, "APPS": [{
+                "provider_id": "keycloak", "name": "Keycloak", "client_id": "paperless",
+                "settings": {"server_url": "https://auth.cloud.vrtexe.com/realms/homelab", "fetch_userinfo": false}}]}}
+            - name: PAPERLESS_SOCIAL_AUTO_SIGNUP
+              value: "true"
+            - name: PAPERLESS_REDIRECT_LOGIN_TO_SSO
+              value: "true"
+            # Set to "false" for a login with a password while Keycloak is down
+            - name: PAPERLESS_DISABLE_REGULAR_LOGIN
+              value: "true"
+            # One day: the group is checked only at the login. A token of the phone app stays valid until it is deleted
+            - name: PAPERLESS_SESSION_COOKIE_AGE
+              value: "86400"
+            # The administrator is the Keycloak user "vangel". Not a group: administrators see the documents of everybody
+            - name: PAPERLESS_SOCIAL_ACCOUNT_SYNC_GROUPS_CLAIM
+              value: preferred_username
+            - name: PAPERLESS_SOCIAL_ACCOUNT_SYNC_SUPERUSER_GROUP
+              value: vangel
+            # Without this group in Paperless, a new user may do nothing
+            - name: PAPERLESS_SOCIAL_ACCOUNT_DEFAULT_GROUPS
+              value: users
+            # While there is no user at all, Paperless lets anybody register as administrator.
+            # The password is in the Secret "paperless" and works only for the API
+            - name: PAPERLESS_ADMIN_USER
+              value: recovery
+          envFrom:
+            - secretRef:
+                name: paperless
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          startupProbe:
+            httpGet: &page
+              path: /accounts/login/
+              port: http
+              # Paperless refuses requests to the address of the pod
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: *page
+            periodSeconds: 30
+            timeoutSeconds: 10
+          securityContext: *containerSecurityContext
+          resources:
+            requests:
+              cpu: 50m
+              memory: 640Mi
+            limits:
+              cpu: "1"
+              # A photo of 48 megapixels needs 1.3 GiB, the usual 24 megapixels need 0.9 GiB
+              memory: 1536Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: language
+              mountPath: /usr/share/tesseract-ocr/5/tessdata/mkd.traineddata
+              subPath: mkd.traineddata
+              readOnly: true
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: paperless-data
+        - name: config
+          configMap:
+            name: paperless-config
+        - name: packed-language
+          configMap:
+            name: paperless-macedonian
+        - name: language
+          emptyDir:
+            sizeLimit: 8Mi
+        - name: run
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  selector:
+    app: paperless
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - paperless.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: paperless
+          port: 80
+      # Envoy cuts a response after 15s by default, too short for a large download over the VPN
+      timeouts:
+        request: 0s
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: paperless
+  namespace: paperless
+spec:
+  endpointSelector:
+    matchLabels:
+      app: paperless
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Keycloak, for the login
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
