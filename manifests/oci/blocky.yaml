@@ -1,0 +1,267 @@
+# DNS without ads for all VPN devices. The pod is a VPN device of its own, so it needs neither the server
+# at home nor a route to it. Nothing here listens outside the pod: connections from the VPN arrive at
+# 127.0.0.1, and the policy in headscale.yaml decides who may open them
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blocky
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: blocky
+  namespace: blocky
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: blocky
+  namespace: blocky
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resourceNames: ["tailscale-state"]
+    resources: ["secrets"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: blocky
+  namespace: blocky
+subjects:
+  - kind: ServiceAccount
+    name: blocky
+    namespace: blocky
+roleRef:
+  kind: Role
+  name: blocky
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blocky
+  namespace: blocky
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: blocky
+  template:
+    metadata:
+      labels:
+        app: blocky
+      annotations:
+        # Both programs read their settings only at startup. Here and not in a ConfigMap, so that a change restarts the pod
+        blocky-ui.yml: |
+          servers:
+            blocky:
+              name: Blocky
+              url: http://127.0.0.2:4000
+        config.yml: |
+          # Tailscale passes connections only to 127.0.0.1. On 127.0.0.2, only the page can reach the API
+          ports:
+            dns: 127.0.0.1:53
+            http: 127.0.0.2:4000
+
+          connectIPVersion: v4
+
+          # IP addresses only, so that Blocky does not depend on the DNS of the cluster
+          bootstrapDns:
+            - upstream: tcp-tls:9.9.9.9:853#dns.quad9.net
+            - upstream: tcp-tls:1.1.1.1:853#cloudflare-dns.com
+
+          upstreams:
+            init:
+              strategy: fast
+            groups:
+              default:
+                - tcp-tls:9.9.9.9:853#dns.quad9.net
+                - tcp-tls:149.112.112.112:853#dns.quad9.net
+                - tcp-tls:1.1.1.1:853#cloudflare-dns.com
+                - tcp-tls:1.0.0.1:853#cloudflare-dns.com
+
+          customDNS:
+            mapping:
+              home.vrtexe.com: 192.168.100.30
+
+          blocking:
+            denylists:
+              ads:
+                - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi.txt
+            clientGroupsBlock:
+              default:
+                - ads
+            # Devices remember a blocked name for this long. With the default of 6 hours, a pause would not help them
+            blockTTL: 1m
+            loading:
+              strategy: fast
+              downloads:
+                timeout: 60s
+                # Retry every minute until the next refresh is due (4h)
+                attempts: 240
+                cooldown: 1m
+
+          caching:
+            maxItemsCount: 10000
+
+          # No record of names or devices: no query log, no names in error messages, and neither
+          # statistics nor metrics, which are off unless this file turns them on
+          queryLog:
+            type: none
+          log:
+            privacy: true
+    spec:
+      serviceAccountName: blocky
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+          # Ports 53 and 80 without extra rights
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "53"
+      containers:
+        - name: blocky
+          image: ghcr.io/0xerr0r/blocky:v0.39.0
+          env:
+            - name: BLOCKY_CONFIG_FILE
+              value: /config/config.yml
+          livenessProbe:
+            exec:
+              command: ["/app/blocky", "healthcheck"]
+            periodSeconds: 30
+            timeoutSeconds: 3
+          securityContext: &containerSecurityContext
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+        # http://blocky.ts.vrtexe.com. The page has no login, so the policy in headscale.yaml is its only protection
+        - name: blocky-ui
+          image: ghcr.io/gabeduartem/blocky-ui:2.4.0
+          env:
+            # Without this, the page would also start when its settings are missing
+            - name: BLOCKY_UI_CONFIG
+              value: /config/blocky-ui.yml
+            - name: HOSTNAME
+              value: 127.0.0.1
+            - name: PORT
+              value: "80"
+          securityContext: *containerSecurityContext
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+        - name: tailscale
+          image: ghcr.io/tailscale/tailscale:v1.106.6
+          env:
+            # The state is the identity of the device. Without it the device gets a new address, and the
+            # address in headscale.yaml is wrong
+            - name: TS_KUBE_SECRET
+              value: tailscale-state
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_USERSPACE
+              value: "true"
+            # Its messages contain the internet addresses of the devices, so they are neither written nor sent
+            - name: TS_TAILSCALED_EXTRA_ARGS
+              value: "--verbose=-1 --no-logs-no-support"
+            - name: TS_EXTRA_ARGS
+              value: "--login-server=https://headscale.cloud.vrtexe.com --hostname=blocky --accept-dns=false"
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: tailscale-auth
+                  key: authkey
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          downwardAPI:
+            items:
+              - path: config.yml
+                fieldRef:
+                  fieldPath: metadata.annotations['config.yml']
+              - path: blocky-ui.yml
+                fieldRef:
+                  fieldPath: metadata.annotations['blocky-ui.yml']
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blocky
+  namespace: blocky
+spec:
+  endpointSelector:
+    matchLabels:
+      app: blocky
+  # Nobody. The VPN arrives over connections that Tailscale opens itself
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Tailscale keeps its state in a Secret
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            # Headscale, the relays and the block list
+            - port: "443"
+              protocol: TCP
+            # DNS over TLS
+            - port: "853"
+              protocol: TCP
+            # Direct connections: a VPN device can be behind any port
+            - port: "1"
+              endPort: 65535
+              protocol: UDP
