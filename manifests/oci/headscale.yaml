@@ -73,7 +73,8 @@ data:
 
     log:
       level: info
-      format: text
+      # The log collector can keep the one-time keys of new devices out only as fields of JSON
+      format: json
 
     policy:
       mode: file
