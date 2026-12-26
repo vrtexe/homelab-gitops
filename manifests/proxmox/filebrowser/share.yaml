@@ -1,0 +1,224 @@
+# Everything in the folder "Public" of FileBrowser is open to the internet, without a login:
+# https://share.cloud.vrtexe.com/<name>. The way there: "share-public" in frp/frpc-demo.yaml and in oci/frps-anubis.yaml.
+# https://share.home.vrtexe.com lists the folder with these addresses, at home and in the VPN only.
+# Not a container of the FileBrowser pod, which would give the public server the network of FileBrowser.
+# Caddy reads this only at the start. After a change: kubectl -n filebrowser rollout restart deployment share
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: share-config
+  namespace: filebrowser
+data:
+  Caddyfile: |
+    {
+      admin off
+      persist_config off
+      auto_https off
+    }
+    (common) {
+      header Cache-Control no-cache
+      header X-Content-Type-Options nosniff
+      header X-Robots-Tag "noindex, nofollow"
+      header -Server
+      root /srv/public
+    }
+    # Public
+    :8080 {
+      import common
+      # Starts with a dot, so that no file can have this address
+      respond /.health ok
+      # Never a list of what is shared
+      @root path /
+      respond @root "Please use the complete link." 404
+      file_server {
+        hide .*
+        browse /list/list.html {
+          sort time desc
+        }
+      }
+    }
+    # Private: the same files with a list everywhere and the public address of each entry
+    :8081 {
+      import common
+      vars share_base https://share.cloud.vrtexe.com
+      file_server {
+        hide .*
+        # The list also for a folder with an index.html
+        index .none
+        browse /list/list.html {
+          sort time desc
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: share
+  namespace: filebrowser
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: share
+  template:
+    metadata:
+      labels:
+        app: share
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # No fsGroup: kubelet would rewrite ownership and modes on the live volume
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        # As for frps in manifests/oci/frps-anubis.yaml
+        sysctls:
+          - name: net.ipv4.tcp_rmem
+            value: 4096 131072 262144
+          - name: net.ipv4.tcp_wmem
+            value: 4096 16384 262144
+      # The volume is ReadWriteOnce
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: filebrowser
+      containers:
+        - name: caddy
+          image: caddy:2.11.9-alpine
+          ports:
+            - name: public
+              containerPort: 8080
+              protocol: TCP
+            - name: links
+              containerPort: 8081
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /.health
+              port: public
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 20Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: list
+              mountPath: /list
+              readOnly: true
+            # Only this folder of the volume: nothing else can be reached from here
+            - name: data
+              mountPath: /srv/public
+              subPath: public
+              readOnly: true
+            # Caddy writes nothing there, but logs errors at the start when it cannot
+            - name: tmp
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: share-config
+        - name: list
+          configMap:
+            name: pages-config
+            items:
+              - key: list.html
+                path: list.html
+        - name: data
+          persistentVolumeClaim:
+            claimName: filebrowser-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: share
+  namespace: filebrowser
+spec:
+  selector:
+    app: share
+  ports:
+    - name: public
+      port: 80
+      targetPort: public
+      protocol: TCP
+    - name: links
+      port: 8081
+      targetPort: links
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: share
+  namespace: filebrowser
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - share.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: share
+          port: 8081
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: share
+  namespace: filebrowser
+spec:
+  endpointSelector:
+    matchLabels:
+      app: share
+  ingress:
+    # The internet, through the tunnel
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frpc
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # The private list
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    # Kubelet probe
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  # An empty rule: no outgoing connections, not even DNS
+  egress:
+    - {}
