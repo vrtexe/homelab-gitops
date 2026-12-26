@@ -206,7 +206,7 @@ spec:
             - name: COOKIE_DOMAIN
               value: "cloud.vrtexe.com"
             - name: REDIRECT_DOMAINS
-              value: "demo.cloud.vrtexe.com,cloud.vrtexe.com"
+              value: "demo.cloud.vrtexe.com,share.cloud.vrtexe.com,cloud.vrtexe.com"
             - name: SERVE_ROBOTS_TXT
               value: "true"
             - name: ED25519_PRIVATE_KEY_HEX
@@ -273,6 +273,41 @@ spec:
       recordType: A
       targets:
         - 92.5.182.161
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: share-public
+  namespace: frp
+spec:
+  parentRefs:
+    - name: public-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-share
+  hostnames:
+    - share.cloud.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: anubis
+          port: 8923
+      # Envoy cuts a response after 15s by default, and with it every large download
+      timeouts:
+        request: 0s
+---
+# At most 100 downloads at the same time, the next ones wait. Without it many slow visitors
+# could fill the memory of Envoy, which also serves the Keycloak login
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: share-public
+  namespace: frp
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: share-public
+  circuitBreaker:
+    maxConnections: 100
 ---
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
