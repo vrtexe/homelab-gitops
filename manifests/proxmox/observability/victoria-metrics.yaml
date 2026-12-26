@@ -44,6 +44,30 @@ data:
     global:
       scrape_interval: 1m
     scrape_configs:
+      # The Proxmox host, through proxmox-metrics.yaml. One target for each page of its API
+      - job_name: proxmox
+        metrics_path: /probe
+        static_configs:
+          - targets: ["proxmox-metrics:7979"]
+            labels:
+              instance: host
+              __param_module: host
+              __param_target: https://192.168.100.2:8006/api2/json/cluster/resources
+          - targets: ["proxmox-metrics:7979"]
+            labels:
+              instance: pool
+              __param_module: pool
+              __param_target: https://192.168.100.2:8006/api2/json/nodes/localhost/disks/lvmthin
+          - targets: ["proxmox-metrics:7979"]
+            labels:
+              instance: disks
+              __param_module: disks
+              __param_target: https://192.168.100.2:8006/api2/json/nodes/localhost/disks/list
+          - targets: ["proxmox-metrics:7979"]
+            labels:
+              instance: smart
+              __param_module: smart
+              __param_target: https://192.168.100.2:8006/api2/json/nodes/localhost/disks/smart?disk=/dev/sda
       # Memory, CPU and start time of every container
       - job_name: resource
         metrics_path: /metrics/resource

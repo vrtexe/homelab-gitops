@@ -1,0 +1,260 @@
+# Reads the Proxmox API and turns the answer into metrics. The settings are the whole program.
+# The token belongs to the user metrics@pve, which may only look (role PVEAuditor).
+#
+# The Secret proxmox-metrics is not in this repository and not in OpenBao. To make it again, for
+# example after a rebuild of the cluster, run this. It replaces the token and prints no secret:
+#
+#   ssh -n root@192.168.100.2 '
+#     pveum user list --output-format json | grep -q metrics@pve || pveum user add metrics@pve
+#     pveum acl modify / --users metrics@pve --roles PVEAuditor
+#     pveum user token remove metrics@pve home >/dev/null 2>&1
+#     pveum user token add metrics@pve home --privsep 0 --output-format json' |
+#     jq -je 'select(.value) | "metrics@pve!home=" + .value' |
+#     kubectl -n observability create secret generic proxmox-metrics --from-file=token=/dev/stdin --dry-run=client -o yaml |
+#     kubectl apply --server-side --force-conflicts -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxmox-metrics
+  namespace: observability
+data:
+  # The exporter reads this only when it starts. After a change: kubectl -n observability rollout restart deployment proxmox-metrics
+  config.yaml: |
+    modules:
+      # /cluster/resources: the host, its virtual machines and its storages in one answer
+      host:
+        http_client_config: &client
+          authorization:
+            type: PVEAPIToken
+            credentials_file: /secrets/token
+          tls_config:
+            ca_file: /config/proxmox.crt
+        metrics:
+          - name: proxmox_host
+            help: The Proxmox host
+            type: object
+            path: '{.data[?(@.type=="node")]}'
+            values:
+              cpu_ratio: '{.cpu}'
+              cpu_cores: '{.maxcpu}'
+              memory_used_bytes: '{.mem}'
+              memory_bytes: '{.maxmem}'
+              uptime_seconds: '{.uptime}'
+          - name: proxmox_vm
+            help: A virtual machine. The uptime is 0 while it is stopped
+            type: object
+            path: '{.data[?(@.type=="qemu")]}'
+            labels:
+              vm: '{.name}'
+            values:
+              uptime_seconds: '{.uptime}'
+          # "local" is the system disk of the host, "local-lvm" the pool with all disks and volumes
+          - name: proxmox_storage
+            help: A storage of the Proxmox host
+            type: object
+            path: '{.data[?(@.type=="storage")]}'
+            labels:
+              storage: '{.storage}'
+            values:
+              used_bytes: '{.disk}'
+              bytes: '{.maxdisk}'
+      # /nodes/localhost/disks/lvmthin: the pool also stops when the space for its own records is full
+      pool:
+        http_client_config: *client
+        metrics:
+          - name: proxmox_pool_metadata
+            help: Space for the records of the pool
+            type: object
+            path: '{.data[*]}'
+            labels:
+              pool: '{.lv}'
+            values:
+              used_bytes: '{.metadata_used}'
+              bytes: '{.metadata_size}'
+      # /nodes/localhost/disks/list: every disk with its own verdict (SMART)
+      disks:
+        http_client_config: *client
+        metrics:
+          - name: proxmox_disk
+            help: Always 1, the verdict is in the label health
+            type: object
+            path: '{.data[*]}'
+            labels:
+              disk: '{.devpath}'
+              model: '{.model}'
+              health: '{.health}'
+            values:
+              info: 1
+              # Proxmox means the life that is left, but this disk (SK hynix SC311) reports the life that
+              # is used. The maker does not document this; it follows from the other SMART values.
+              # Another disk may count the other way
+              life_used_percent: '{.wearout}'
+      # /nodes/localhost/disks/smart: the details of /dev/sda, a SK hynix SC311. The names of the
+      # attributes and their meaning differ between makers, so check them after a change of the disk
+      smart:
+        http_client_config: *client
+        metrics:
+          - name: proxmox_disk_temperature_celsius
+            help: Temperature of the disk
+            path: '{.data.attributes[?(@.name=="Temperature_Celsius")].value}'
+          - name: proxmox_disk_errors
+            help: Blocks that the disk replaced or could not read
+            path: '{.data.attributes[?(@.name=="Retired_Block_Count")].raw}'
+            labels:
+              kind: Retired_Block_Count
+          - name: proxmox_disk_errors
+            help: Blocks that the disk replaced or could not read
+            path: '{.data.attributes[?(@.name=="Reallocated_Event_Count")].raw}'
+            labels:
+              kind: Reallocated_Event_Count
+          - name: proxmox_disk_errors
+            help: Blocks that the disk replaced or could not read
+            path: '{.data.attributes[?(@.name=="Reported_Uncorrect")].raw}'
+            labels:
+              kind: Reported_Uncorrect
+          - name: proxmox_disk_errors
+            help: Blocks that the disk replaced or could not read
+            path: '{.data.attributes[?(@.name=="Offline_Uncorrectable")].raw}'
+            labels:
+              kind: Offline_Uncorrectable
+  # The same public certificate as in manifests/proxmox/gateway/proxmox-ca.yaml (expires 2028-06-13)
+  proxmox.crt: |-
+    -----BEGIN CERTIFICATE-----
+    MIIE+DCCAuCgAwIBAgIBAjANBgkqhkiG9w0BAQsFADB2MSQwIgYDVQQDDBtQcm94
+    bW94IFZpcnR1YWwgRW52aXJvbm1lbnQxLTArBgNVBAsMJDJmZTc2YmJhLTg3NDgt
+    NDU5OS1hMTNjLTExMjMzNzMxYzk3YzEfMB0GA1UECgwWUFZFIENsdXN0ZXIgTWFu
+    YWdlciBDQTAeFw0yNjA2MTQxOTMxMjBaFw0yODA2MTMxOTMxMjBaMFoxGTAXBgNV
+    BAsMEFBWRSBDbHVzdGVyIE5vZGUxJDAiBgNVBAoMG1Byb3htb3ggVmlydHVhbCBF
+    bnZpcm9ubWVudDEXMBUGA1UEAwwOcHZlLnZlcnRleC5uZXQwggEiMA0GCSqGSIb3
+    DQEBAQUAA4IBDwAwggEKAoIBAQDI5fHtBrvHJ7IzVGGk/BY2Odd3ELDhMntVyZ0p
+    Cj/ffMZ3cHa44b8Tvr8FtFD8lmvrD22+Mr2WLf1wwCZi1oP4wAcAqEFHwWWRL9bo
+    e0eIrTPP5YTlvTZLo+8gKxKS4t1gQRDooH3Kwqpmioy81XD7Xudtd8dTW0RFexzN
+    hjTFPVdKOoyF88cxee7VjYioSC+XsCGV4UAMJpMr3NckGwbM3KGxirvPdrOgyl6G
+    4lAYn1/K3CGCxndFHorPjiuxuNC3Uoj4qdJOkNBLO/Rr5gLvVjpHSgXOVET6Bg6J
+    71vQkguGHAAQo1lSQgGagh7zQ9YkBdKvOR6CbpKSzjsHbkf1AgMBAAGjgawwgakw
+    CQYDVR0TBAIwADATBgNVHSUEDDAKBggrBgEFBQcDATBHBgNVHREEQDA+hwR/AAAB
+    hxAAAAAAAAAAAAAAAAAAAAABgglsb2NhbGhvc3SHBMCoZAKCA3B2ZYIOcHZlLnZl
+    cnRleC5uZXQwHQYDVR0OBBYEFD4jYZxMS/vqVV8aseQshGM/RjezMB8GA1UdIwQY
+    MBaAFEQan8jWYmDYtqmImMMxSd9Ei6+vMA0GCSqGSIb3DQEBCwUAA4ICAQC+cHG5
+    wP8Vben/vCSWammGa+hHbYvRepBfrICVYcqArKTYsWzSRFkfaa8FnEa89xmfL3rl
+    GMkMW5/qhwJuVOqwQiC1pOpfATqu4fx89g4f9YK5fXkGy0a9kY7jHVnIsff2+p+S
+    9r7gGEH28RXHukEnKdeufWKkX26ZOXBFUFBBr9eDtAhz866n05yEaoaBqcsuqYKU
+    QcTv++wRvBXKj/NdsKZxiUz398TwVHT0mzac33PVs4iT+6XwNPgpU3eysgstCR3R
+    RSCPv4GLIIuapJNyekg2B4OUlTUbdYT2FpFtsTeA+q/RB52isR1EQxH8qAISdx4D
+    YcXlcZFBdgLAkFY4eZTPZQ/7S0/KL4zffI3C8rR/wkRYAchWW1igTc8VfRcLi27V
+    h1QMWr8LrRPB5nHAh7KIYelr9Y/aM8qLS+zMdgVWNMWORAiEJjKrXJRyNrAIE9A8
+    1+SdnJ7+jyHeepdLMDe5rEcIuKs/UWPEnzg9VaP9hdwxZ737UcM9ewQioxWyOxmW
+    d1+fej6jxSMNPpZGAHkVIoDAkNsoK0LWte+GUhINnoV47b0SzGJ/CtsJQPeWx3c9
+    Lh8eLHFlA1TEuq/3FPbtqiYq01RiKeLNMXewIGI90mxydoOKyC2YmQ39iy7GD61z
+    iPER54GFAswulKDQ8hyplH60fv99pW17E563TA==
+    -----END CERTIFICATE-----
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxmox-metrics
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: proxmox-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-metrics
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: json-exporter
+          image: quay.io/prometheuscommunity/json-exporter:v0.8.0
+          args:
+            - --config.file=/config/config.yaml
+          ports:
+            - name: http
+              containerPort: 7979
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: token
+              mountPath: /secrets
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: proxmox-metrics
+        - name: token
+          secret:
+            secretName: proxmox-metrics
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxmox-metrics
+  namespace: observability
+spec:
+  selector:
+    app.kubernetes.io/name: proxmox-metrics
+  ports:
+    - name: http
+      port: 7979
+      targetPort: http
+      protocol: TCP
+---
+# The exporter sends the token to whatever address a caller names. So only VictoriaMetrics may
+# call it, and it can reach nothing but the Proxmox API
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: proxmox-metrics
+  namespace: observability
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: proxmox-metrics
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: victoria-metrics
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+    # Kubelet probe
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - 192.168.100.2/32
+      toPorts:
+        - ports:
+            - port: "8006"
+              protocol: TCP
