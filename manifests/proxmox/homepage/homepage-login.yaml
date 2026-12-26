@@ -52,6 +52,43 @@ spec:
         - name: homepage
           port: 80
 ---
+# Without a login: a phone may fetch the icons and the manifest without the cookies of the page
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: homepage-icons
+  namespace: homepage
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - start.home.vrtexe.com
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /icon.svg
+        - path:
+            type: Exact
+            value: /icon-180.png
+        - path:
+            type: Exact
+            value: /icon-192.png
+        - path:
+            type: Exact
+            value: /icon-512.png
+        - path:
+            type: Exact
+            value: /icon-maskable-512.png
+        - path:
+            type: Exact
+            value: /manifest.json
+      backendRefs:
+        - name: homepage
+          port: 80
+---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
