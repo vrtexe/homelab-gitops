@@ -247,6 +247,24 @@ data:
           - "[BODY] == pat(*Hello from Proxmox*)"
           - "[CERTIFICATE_EXPIRATION] > 240h"
         alerts: *alerts
+      - name: share
+        group: cloud
+        url: https://share.cloud.vrtexe.com/.health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY] == ok"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+      # Must never list what is shared
+      - name: share-root
+        group: cloud
+        url: https://share.cloud.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 404"
+          - "[BODY] == Please use the complete link."
+        alerts: *alerts
       - name: kubernetes-api
         group: cloud
         url: tcp://auth.cloud.vrtexe.com:6443
