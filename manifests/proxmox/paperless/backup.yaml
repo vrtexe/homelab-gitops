@@ -140,18 +140,11 @@ spec:
                 - -c
                 - |
                   cd /tmp
-                  rclone mkdir "$DRIVE"
-                  # Only the first run creates the repository. If it is gone later, that is a loss to report.
-                  # The password goes along, encrypted for the same key as in vaultwarden/backup.yaml,
-                  # so a restore needs nothing from the cluster
-                  if [ -z "$(rclone lsf "$DRIVE" --include /paperless-password.age)" ]; then
-                    ./restic cat config > /dev/null || ./restic init
-                    wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
-                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
-                    tar -xzf age.tar.gz --strip-components 1 age/age
-                    printf %s "$RESTIC_PASSWORD" | ./age -r "$AGE_RECIPIENT" -o paperless-password.age
-                    rclone copy paperless-password.age "$DRIVE"
-                  fi
+                  # Only the job "first-restic", started by hand, creates the backup. If it is gone later, that is a loss to report
+                  case $HOSTNAME in first-restic-*)
+                    rclone mkdir "$DRIVE"
+                    ./restic cat config > /dev/null || ./restic init ;;
+                  esac
                   # Left behind by a run that was cut off
                   ./restic unlock --remove-all
                   ./restic backup --host paperless /backup
@@ -166,6 +159,16 @@ spec:
                   ./restic forget --keep-within 90d --keep-monthly 24 --prune
                   # Reads everything back once a month
                   ./restic check --read-data-subset "$(date -u +%-d)/31"
+                  # The password goes along, encrypted for the same key as in vaultwarden/backup.yaml,
+                  # so a restore needs nothing from the cluster.
+                  # Not earlier, because it would create the folder of a lost backup again
+                  if [ -z "$(rclone lsf "$DRIVE" --include /paperless-password.age)" ]; then
+                    wget -q -T 30 -O age.tar.gz "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
+                    echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
+                    tar -xzf age.tar.gz --strip-components 1 age/age
+                    printf %s "$RESTIC_PASSWORD" | ./age -r "$AGE_RECIPIENT" -o paperless-password.age
+                    rclone copy paperless-password.age "$DRIVE"
+                  fi
                   # The monitoring looks for this line
                   echo "paperless backup ok"
               env:
