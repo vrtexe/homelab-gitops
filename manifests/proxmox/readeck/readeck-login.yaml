@@ -1,0 +1,102 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: readeck-oidc
+  namespace: readeck
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: readeck-oidc
+  namespace: readeck
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: readeck-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: readeck-oidc
+---
+# Readeck itself lets in every Keycloak user, so the end of the login passes a check of the group
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: readeck-login
+  namespace: readeck
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - readeck.home.vrtexe.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /login/oidc
+      backendRefs:
+        - name: readeck
+          port: 80
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: readeck-login
+  namespace: readeck
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: readeck-login
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: readeck
+    clientSecret:
+      name: readeck-oidc
+    redirectURL: https://readeck.home.vrtexe.com/login/oidc/gateway
+    # The gateway login is needed once per app login, so nothing has to renew it
+    refreshToken: false
+    cookieNames:
+      idToken: readeck-id-token
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://auth.cloud.vrtexe.com/realms/homelab
+        audiences:
+          - readeck
+        remoteJWKS:
+          uri: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/certs
+        extractFrom:
+          cookies:
+            - readeck-id-token
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: admins
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: groups
+                valueType: StringArray
+                values:
+                  - /admins

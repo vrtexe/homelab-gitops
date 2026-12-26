@@ -123,6 +123,7 @@ spec:
                   check keycloak-wal cnpg/pg-shared-2/wals 2h '*'
                   # Written only by a good run at 05:00, so a failed or missing one shows at 05:50
                   check google-drive google-drive 24h30m index.txt
+                  check readeck readeck 26h db.sqlite3.gz.age
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age
                   check miniflux miniflux 26h db.dump.age
                   # Gatus cannot report its own failure. The token goes through the environment, out of the process list

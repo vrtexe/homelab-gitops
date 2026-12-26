@@ -30,6 +30,13 @@ data:
           - "[CERTIFICATE_EXPIRATION] > 240h"
         alerts: &alerts
           - type: ntfy
+      - name: readeck
+        group: home
+        url: https://readeck.home.vrtexe.com/api/info
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: forgejo
         group: home
         url: https://git.home.vrtexe.com/api/healthz
@@ -366,6 +373,11 @@ data:
             failure-threshold: 1
             success-threshold: 1
             description: "No good copy to Google Drive in the last day. The log of the job backup-google-drive in the namespace monitoring has the reason."
+      - name: readeck
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
       - name: vaultwarden
         group: backups
         token: ${BACKUP_CHECK_TOKEN}

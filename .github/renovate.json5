@@ -95,6 +95,12 @@
       extractVersion: "^v(?<version>.+)$",
     },
     {
+      matchDepNames: ["codeberg.org/readeck/readeck"],
+      overrideDatasource: "forgejo-releases",
+      overridePackageName: "readeck/readeck",
+      registryUrls: ["https://codeberg.org"],
+    },
+    {
       matchDepNames: ["ghcr.io/techarohq/anubis"],
       overrideDatasource: "go",
       overridePackageName: "github.com/TecharoHQ/anubis",
@@ -153,6 +159,7 @@
         "ghcr.io/openbao/charts/openbao",
         "cloudnative-pg",
         "ghcr.io/juanfont/headscale",
+        "codeberg.org/readeck/readeck",
         "docker.io/vaultwarden/server",
         "docker.io/miniflux/miniflux",
         "code.forgejo.org/forgejo-helm/forgejo",

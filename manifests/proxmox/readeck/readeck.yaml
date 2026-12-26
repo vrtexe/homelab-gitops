@@ -1,0 +1,229 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: readeck
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: readeck-data
+  namespace: readeck
+  annotations:
+    # Survives even a deletion of the application in Argo CD
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: readeck
+  namespace: readeck
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: readeck
+  template:
+    metadata:
+      labels:
+        app: readeck
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: readeck
+          # Writes config.toml with its own secret key to the volume at the first start
+          image: codeberg.org/readeck/readeck:0.23.6
+          env:
+            - name: READECK_SERVER_BASE_URL
+              value: https://readeck.home.vrtexe.com
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_NAME
+              value: Keycloak
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_URL
+              value: https://auth.cloud.vrtexe.com/realms/homelab
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_CLIENT_ID
+              value: readeck
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: readeck-oidc
+                  key: client-secret
+            # Who may log in is decided in readeck-login.yaml
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_PROVISIONING
+              value: "true"
+            - name: READECK_AUTH_OIDC_PROVIDERS_KEYCLOAK_GROUPS
+              value: /admins=admin
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /api/info
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /api/info
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /readeck
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: readeck-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: readeck
+  namespace: readeck
+spec:
+  selector:
+    app: readeck
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: readeck
+  namespace: readeck
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - readeck.home.vrtexe.com
+  rules:
+    # Until somebody has logged in, anyone could create an administrator with a password here
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /onboarding
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /login
+            statusCode: 302
+    # Only starts the login. The gateway would lose the content of a POST
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /login/oidc
+          method: POST
+      backendRefs:
+        - name: readeck
+          port: 80
+    - backendRefs:
+        - name: readeck
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: readeck
+  namespace: readeck
+spec:
+  endpointSelector:
+    matchLabels:
+      app: readeck
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: miniflux
+            app: miniflux
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Articles and Keycloak: every public web server, but nothing at home
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

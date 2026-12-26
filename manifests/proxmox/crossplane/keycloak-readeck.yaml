@@ -1,0 +1,62 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: readeck
+spec:
+  forProvider:
+    clientId: readeck
+    name: Readeck
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Only the login is needed, so the tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/readeck/readeck-login.yaml
+    clientSecretSecretRef:
+      name: readeck-oidc
+      namespace: readeck
+      key: client-secret
+    validRedirectUris:
+      # The gateway, then Readeck itself
+      - https://readeck.home.vrtexe.com/login/oidc/gateway
+      - https://readeck.home.vrtexe.com/login/oidc
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: readeck-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open Readeck too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: readeck
+  providerConfigRef:
+    name: default
+---
+# Readeck asks for every scope it knows and the realm announces, and "groups" is one of them
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: readeck-optional-scopes
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: readeck
+    optionalScopes:
+      - groups
+  providerConfigRef:
+    name: default
