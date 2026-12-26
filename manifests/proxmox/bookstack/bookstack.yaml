@@ -115,10 +115,15 @@ data:
 
     // BookStack itself lets in every Keycloak user, so each login passes this check of the group
     Theme::listen(ThemeEvents::OIDC_ID_TOKEN_PRE_VALIDATE, function (array $claims) {
-        abort_unless(in_array('/admins', $claims['groups'] ?? [], true), 403);
+        // The role in BookStack for each group. The first match counts
+        $roles = [
+            '/admins' => 'admin',
+            '/apps/wiki' => 'editor',
+        ];
+        $role = current(array_intersect_key($roles, array_flip($claims['groups'] ?? [])));
+        abort_unless($role, 403);
 
-        // The name of the role in BookStack
-        return ['groups' => ['admin']] + $claims;
+        return ['groups' => [$role]] + $claims;
     });
   uploads.ini: |
     ; The image stops at 10 MB, but BookStack offers 50 MB
@@ -253,6 +258,9 @@ spec:
                   name: bookstack-oidc
                   key: client-secret
             - name: OIDC_USER_TO_GROUPS
+              value: "true"
+            # Otherwise somebody who leaves "admins" stays an administrator here
+            - name: OIDC_REMOVE_FROM_GROUPS
               value: "true"
             # No pictures from Gravatar
             - name: DISABLE_EXTERNAL_SERVICES
