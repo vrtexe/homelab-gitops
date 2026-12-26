@@ -22,6 +22,14 @@ data:
     path "*" {
       capabilities = ["create", "read", "update", "delete", "list", "sudo"]
     }
+  # No update, so an existing key cannot be replaced
+  backup-key.hcl: |
+    path "secret/data/backup/pg-shared" {
+      capabilities = ["create"]
+    }
+    path "secret/metadata/backup/pg-shared" {
+      capabilities = ["read"]
+    }
   snapshot.hcl: |
     path "sys/storage/raft/snapshot" {
       capabilities = ["read"]
@@ -75,6 +83,20 @@ data:
       oidc_client_id=openbao default_role=admin \
       oidc_client_secret="$(bao kv get -mount=secret -field=client_secret keycloak/clients/openbao)"
     bao write auth/oidc/role/admin @/config/oidc-admin.json
+
+    # Creates the key for the Keycloak database backups once. After the step above, which fails
+    # while OpenBao is empty: a rebuilt OpenBao must get the old key from its restore, not a new one
+    bao write auth/kubernetes/role/backup-key \
+      bound_service_account_names=openbao-config \
+      bound_service_account_namespaces=openbao \
+      token_policies=backup-key token_ttl=10m
+    BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=backup-key \
+      jwt=@/var/run/secrets/kubernetes.io/serviceaccount/token)
+    if ! bao kv metadata get -mount=secret backup/pg-shared > /dev/null; then
+      key=$(head -c 32 /dev/urandom | base64)
+      [ ${#key} = 44 ]
+      printf %s "$key" | bao kv put -cas=0 -mount=secret backup/pg-shared key=-
+    fi
 ---
 apiVersion: batch/v1
 kind: Job
