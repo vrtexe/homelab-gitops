@@ -8,7 +8,7 @@ data:
     {
      "uid": "logs",
      "title": "Logs",
-     "description": "Search the logs of the home cluster",
+     "description": "Search the logs of both clusters",
      "tags": [
       "logs"
      ],
@@ -29,6 +29,17 @@ data:
      },
      "templating": {
       "list": [
+       {
+        "type": "custom",
+        "name": "cluster",
+        "label": "Cluster",
+        "query": "All : *, Home : !cluster:=oracle, Oracle : cluster:=oracle",
+        "options": [],
+        "current": {
+         "text": "All",
+         "value": "*"
+        }
+       },
        {
         "type": "custom",
         "name": "source",
@@ -53,7 +64,7 @@ data:
          "refId": "namespace",
          "type": "fieldValue",
          "field": "kubernetes.pod_namespace",
-         "query": "kubernetes.container_name:*",
+         "query": "${cluster:raw} kubernetes.container_name:*",
          "limit": 500
         },
         "refresh": 2,
@@ -79,7 +90,7 @@ data:
          "refId": "pod",
          "type": "fieldValue",
          "field": "kubernetes.pod_name",
-         "query": "kubernetes.pod_namespace:$namespace",
+         "query": "${cluster:raw} kubernetes.pod_namespace:$namespace",
          "limit": 500
         },
         "refresh": 2,
@@ -105,7 +116,7 @@ data:
          "refId": "container",
          "type": "fieldValue",
          "field": "kubernetes.container_name",
-         "query": "kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod",
+         "query": "${cluster:raw} kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod",
          "limit": 500
         },
         "refresh": 2,
@@ -157,7 +168,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (file:*) \"<file>\" as kubernetes.pod_namespace | stats by (kubernetes.pod_namespace) count() Lines",
+         "expr": "${cluster:raw} ${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (file:*) \"<file>\" as kubernetes.pod_namespace | stats by (kubernetes.pod_namespace) count() Lines",
          "legendFormat": "{{kubernetes.pod_namespace}}",
          "queryType": "statsRange"
         }
@@ -218,7 +229,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (kubernetes.container_name:*) \"[<kubernetes.container_name>] <_msg>\" as _msg | format if (file:*) \"[<file>] <_msg>\" as _msg",
+         "expr": "${cluster:raw} ${source:raw} (file:* or kubernetes.pod_namespace:$namespace kubernetes.pod_name:$pod kubernetes.container_name:$container) | copy \":authority\" as page | format if (\"missing _msg field\") \"<method> <page> <response_code> <duration>ms\" as _msg | format if (file:\"kubelet.log\" err:*) \"<_msg>: <err>\" as _msg | filter _msg:~\"(?i)$text\" | format if (kubernetes.container_name:*) \"[<kubernetes.container_name>] <_msg>\" as _msg | format if (file:*) \"[<file>] <_msg>\" as _msg",
          "maxLines": 500,
          "queryType": "instant",
          "direction": "desc"
@@ -282,7 +293,19 @@ data:
       ]
      },
      "templating": {
-      "list": []
+      "list": [
+       {
+        "type": "custom",
+        "name": "cluster",
+        "label": "Cluster",
+        "query": "All : *, Home : !cluster:=oracle, Oracle : cluster:=oracle",
+        "options": [],
+        "current": {
+         "text": "All",
+         "value": "*"
+        }
+       }
+      ]
      },
      "annotations": {
       "list": []
@@ -311,7 +334,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.pod_namespace, kubernetes.container_name) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | sort by (Today desc) | limit 20",
+         "expr": "{kubernetes.container_name!=\"\"} ${cluster:raw} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.pod_namespace, kubernetes.container_name) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | sort by (Today desc) | limit 20",
          "queryType": "stats"
         }
        ],
@@ -413,7 +436,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | collapse_nums | extract_regexp \"(?P<message>^.{0,160})\" from _msg | stats by (kubernetes.container_name, message) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | filter Yesterday:=0 Today:>0 | sort by (Today desc) | limit 15 | delete Yesterday",
+         "expr": "{kubernetes.container_name!=\"\"} ${cluster:raw} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | collapse_nums | extract_regexp \"(?P<message>^.{0,160})\" from _msg | stats by (kubernetes.container_name, message) count() if (_time:24h) Today, count() if (_time:24h offset 24h) Yesterday | filter Yesterday:=0 Today:>0 | sort by (Today desc) | limit 15 | delete Yesterday",
          "queryType": "stats"
         }
        ],
@@ -502,7 +525,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.container_name) count() Errors",
+         "expr": "{kubernetes.container_name!=\"\"} ${cluster:raw} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | stats by (kubernetes.container_name) count() Errors",
          "legendFormat": "{{kubernetes.container_name}}",
          "queryType": "statsRange"
         }
@@ -563,7 +586,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name!=\"\"} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | format if (error:*) \"<_msg>: <error>\" as _msg | format if (err:*) \"<_msg>: <err>\" as _msg | format \"[<kubernetes.container_name>] <_msg>\" as _msg",
+         "expr": "{kubernetes.container_name!=\"\"} ${cluster:raw} (level:in(error,ERROR,Error,fatal,FATAL,panic) or \"level=error\" or \"level=fatal\" or \"level=panic\" or _msg:~\"^E[0-9]{4} \" or (i(error) _msg:~\"\\\\t(error|ERROR)\\\\t|\\\\]\\\\[error\\\\]\") or (critical _msg:~\"\\\\]\\\\[critical\\\\]\")) | format if (error:*) \"<_msg>: <error>\" as _msg | format if (err:*) \"<_msg>: <err>\" as _msg | format \"[<kubernetes.container_name>] <_msg>\" as _msg",
          "maxLines": 200,
          "queryType": "instant",
          "direction": "desc"
@@ -656,7 +679,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" | stats by (\":authority\") count() Requests",
+         "expr": "{kubernetes.container_name=\"envoy\"} !cluster:=oracle \":authority\":* !user-agent:\"Gatus\" | stats by (\":authority\") count() Requests",
          "legendFormat": "{{:authority}}",
          "queryType": "statsRange"
         }
@@ -717,7 +740,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | stats by (page, response_code) count() Requests | sort by (Requests desc) | limit 30",
+         "expr": "{kubernetes.container_name=\"envoy\"} !cluster:=oracle \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | stats by (page, response_code) count() Requests | sort by (Requests desc) | limit 30",
          "queryType": "stats"
         }
        ],
@@ -816,7 +839,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name=\"envoy\"} \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | format \"<response_code> <method> <page> (<response_code_details>)\" as _msg | fields _time, _stream, _msg",
+         "expr": "{kubernetes.container_name=\"envoy\"} !cluster:=oracle \":authority\":* !user-agent:\"Gatus\" response_code:>=400 | rename \":authority\" as page | format \"<response_code> <method> <page> (<response_code_details>)\" as _msg | fields _time, _stream, _msg",
          "maxLines": 200,
          "queryType": "instant",
          "direction": "desc"
