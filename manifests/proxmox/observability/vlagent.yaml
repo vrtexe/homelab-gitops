@@ -82,6 +82,7 @@ spec:
             - -memory.allowedBytes=16MiB
             - -kubernetesCollector
             - -kubernetesCollector.includePodLabels=false
+            - -kubernetesCollector.extraFields={"cluster":"home"}
             # Some containers in these namespaces write login codes, names, mail addresses, addresses
             # of visitors or typed text. Only the listed ones are collected, so a new one stays out
             - >-
@@ -91,7 +92,7 @@ spec:
             - -kubernetesCollector.ignoreFields=x-envoy-origin-path
             - -fileCollector.glob=/var/log/{kernel,kubelet,etcd}.log
             - -fileCollector.hostnameField=
-            - -fileCollector.extraFields={"kubernetes.pod_node_name":"%{NODE_NAME}"}
+            - -fileCollector.extraFields={"cluster":"home","kubernetes.pod_node_name":"%{NODE_NAME}"}
             - -fileCollector.streamFields=file,kubernetes.pod_node_name
           env:
             - name: GOMEMLIMIT
