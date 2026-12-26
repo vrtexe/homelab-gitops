@@ -20,6 +20,9 @@ data:
     auth.tokenSource.file.path = "/etc/frp/token"
 
     transport.tls.force = true
+    # With one shared connection frps keeps up to 6 MB of each slow download in its memory.
+    # The same value is needed in dashboard.toml and in frpc-demo.yaml
+    transport.tcpMux = false
 
     # No password: it listens only inside the pod, and home asks for the Keycloak login
     webServer.addr = "127.0.0.1"
@@ -28,6 +31,8 @@ data:
     serverAddr = "127.0.0.1"
     serverPort = 7000
     loginFailExit = false
+
+    transport.tcpMux = false
 
     auth.method = "token"
     auth.tokenSource.type = "file"
@@ -66,6 +71,13 @@ spec:
         runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+        # Smaller network buffers. They count towards the memory limit, and one visitor
+        # can load 100 pictures at the same time
+        sysctls:
+          - name: net.ipv4.tcp_rmem
+            value: 4096 131072 1048576
+          - name: net.ipv4.tcp_wmem
+            value: 4096 16384 262144
       containers:
         - name: frps
           image: ghcr.io/fatedier/frps:v0.72.1
@@ -97,7 +109,7 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              memory: 128Mi
+              memory: 256Mi
         # Offers the web page to the frpc at home, through the tunnel
         - name: dashboard
           image: ghcr.io/fatedier/frpc:v0.72.1
@@ -173,6 +185,12 @@ spec:
         runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+        # As for frps
+        sysctls:
+          - name: net.ipv4.tcp_rmem
+            value: 4096 131072 262144
+          - name: net.ipv4.tcp_wmem
+            value: 4096 16384 262144
       containers:
         - name: anubis
           image: ghcr.io/techarohq/anubis:v1.29.1

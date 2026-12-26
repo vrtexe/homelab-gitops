@@ -18,6 +18,8 @@ data:
     auth.tokenSource.file.path = "/etc/frp/token"
 
     transport.tls.enable = true
+    # As in manifests/oci/frps-anubis.yaml
+    transport.tcpMux = false
 
     [[proxies]]
     name = "demo-public"
@@ -56,6 +58,12 @@ spec:
         runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+        # As for frps, with more room for the long way to Oracle
+        sysctls:
+          - name: net.ipv4.tcp_rmem
+            value: 4096 131072 262144
+          - name: net.ipv4.tcp_wmem
+            value: 4096 16384 1048576
       containers:
         - name: frpc
           image: ghcr.io/fatedier/frpc:v0.72.1
@@ -89,7 +97,7 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              memory: 128Mi
+              memory: 256Mi
       volumes:
         - name: config
           configMap:
