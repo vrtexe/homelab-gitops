@@ -82,11 +82,12 @@ data:
     dns:
       magic_dns: true
       base_domain: ts.vrtexe.com
-      override_local_dns: false
+      override_local_dns: true
       nameservers:
         global:
-          - 1.1.1.1
-          - 9.9.9.9
+          # The VPN device "blocky" (blocky.yaml). It gets a new address when its Secret tailscale-state
+          # is lost. No second server: devices would ask both, and the ads would come back
+          - 100.64.0.3
       search_domains: []
       extra_records: []
 
