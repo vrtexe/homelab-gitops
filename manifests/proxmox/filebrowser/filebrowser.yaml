@@ -185,8 +185,7 @@ spec:
               mountPath: /tmp
         # Shows uploaded web pages, see pages.yaml. In this pod, because the volume allows only one node
         - name: pages
-          image: nginx:1.30.9-alpine
-          command: [nginx, -c, /config/nginx.conf, -g, daemon off;]
+          image: caddy:2.11.9-alpine
           ports:
             - name: pages
               containerPort: 8081
@@ -203,20 +202,21 @@ spec:
           resources:
             requests:
               cpu: 5m
-              memory: 8Mi
+              memory: 20Mi
             limits:
-              memory: 32Mi
+              memory: 64Mi
           volumeMounts:
             - name: pages-config
-              mountPath: /config
+              mountPath: /etc/caddy
               readOnly: true
             # Not "shared/sites": after deleting and creating that folder again, the old one would stay mounted
             - name: data
               mountPath: /srv/shared
               subPath: shared
               readOnly: true
+            # Caddy writes nothing there, but logs errors at the start when it cannot
             - name: pages-tmp
-              mountPath: /var/cache/nginx
+              mountPath: /data
       volumes:
         - name: config
           configMap:
