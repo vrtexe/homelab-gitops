@@ -18,7 +18,7 @@ spec:
         permanentLockout: false
         maxLoginFailures: 10
         waitIncrementSeconds: 60
-        maxFailureWaitSeconds: 900
+        maxFailureWaitSeconds: 60
         failureResetTimeSeconds: 43200
   providerConfigRef:
     name: default
