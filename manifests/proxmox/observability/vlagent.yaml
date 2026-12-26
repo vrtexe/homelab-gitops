@@ -85,7 +85,7 @@ spec:
             # Some containers in these namespaces write login codes, names, mail addresses or
             # addresses of visitors. Only the listed ones are collected, so a new one stays out
             - >-
-              -kubernetesCollector.excludeFilter=kubernetes.pod_namespace:in(argocd,forgejo,frp,vaultwarden)
+              -kubernetesCollector.excludeFilter=kubernetes.pod_namespace:in(argocd,forgejo,frp,paperless,vaultwarden)
               !kubernetes.container_name:in(application-controller,applicationset-controller,repo-server,redis,frpc,dump,upload,mirror)
             # The address in the access log of Envoy, with the login code of every service
             - -kubernetesCollector.ignoreFields=x-envoy-origin-path
