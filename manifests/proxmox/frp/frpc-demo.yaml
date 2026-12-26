@@ -28,6 +28,17 @@ data:
     localPort = 80
     customDomains = ["demo.cloud.vrtexe.com"]
 
+    # Logs of the Oracle cluster, not public either, see the Service logs-home. The speed limit works at this end,
+    # so it also slows down a broken-in Oracle server that wants to push the old logs out of the store.
+    # About 100 bytes per second are normal
+    [[proxies]]
+    name = "oracle-logs"
+    type = "tcp"
+    localIP = "oracle-logs.observability.svc"
+    localPort = 80
+    remotePort = 9428
+    transport.bandwidthLimit = "4KB"
+
     [[proxies]]
     name = "share-public"
     type = "http"

@@ -87,6 +87,9 @@ spec:
         - matchLabels:
             app: demo-app
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: oracle-logs
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: filebrowser
             app: share
       toPorts:

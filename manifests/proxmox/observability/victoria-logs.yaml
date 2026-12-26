@@ -49,6 +49,8 @@ spec:
             # The limit above never deletes the last two days. Refuse new logs before the volume is full
             - -storage.minFreeDiskSpaceBytes=256MiB
             - -memory.allowedBytes=64MiB
+            # A small packet can unpack to this size. The default of 64 MiB is too much for the limit below
+            - -nativeinsert.maxRequestSize=4MiB
           env:
             # Without it, a few large searches at once exceed the limit below and the pod is killed
             - name: GOMEMLIMIT
@@ -108,6 +110,8 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: log-collector
             app.kubernetes.io/name: vlagent
+        - matchLabels:
+            app.kubernetes.io/name: oracle-logs
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app: gatus
