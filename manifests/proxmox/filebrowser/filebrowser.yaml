@@ -1,0 +1,274 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: filebrowser
+  annotations:
+    # Deleting the namespace would delete the claim below
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-data
+  namespace: filebrowser
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: filebrowser-oidc
+  namespace: filebrowser
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: filebrowser-oidc
+  namespace: filebrowser
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: filebrowser-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: filebrowser-oidc
+---
+# Read only at the start. After a change: kubectl -n filebrowser rollout restart deployment filebrowser
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebrowser-config
+  namespace: filebrowser
+data:
+  config.yaml: |
+    http:
+      port: 8080
+      trustProxyHeaders: true
+      # The pod network. Otherwise the log and the rate limits see only the gateway
+      trustedProxies: [10.244.0.0/16]
+    server:
+      disableUpdateCheck: true
+      # Thumbnails and the search index, built again after every restart
+      cacheDir: /tmp/cache
+      # In GB. A resumed download of a folder is packed in the cache first
+      maxArchiveSize: 4
+      # One photo of 48 megapixels takes about 450 MiB while its thumbnail is made
+      numImageProcessors: 1
+      database:
+        path: /data/database/filebrowser.sqlite
+      sources:
+        - name: Private
+          path: /data/private
+          config: &source
+            defaultEnabled: true
+            # One folder for each user, named after the user, and no access to the others
+            createUserDir: true
+            defaultPermissions: {view: true, download: true, create: true, modify: true, delete: true}
+        - name: Shared
+          path: /data/shared
+          config:
+            <<: *source
+            createUserDir: false
+    auth:
+      methods:
+        password:
+          enabled: false
+        oidc:
+          enabled: true
+          issuerUrl: https://auth.cloud.vrtexe.com/realms/homelab
+          clientId: filebrowser
+          userGroups: [/admins]
+          # An administrator can open every private folder
+          adminGroup: /files-admins
+          logoutRedirectUrl: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/logout?client_id=filebrowser&post_logout_redirect_uri=https%3A%2F%2Ffiles.home.vrtexe.com%2Flogin
+    frontend:
+      name: Files
+    userDefaults:
+      account:
+        permissions:
+          share: true
+          # For the WebDAV login
+          api: true
+      listing:
+        # Otherwise packing files into an archive deletes them
+        deleteAfterArchive: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: filebrowser
+  template:
+    metadata:
+      labels:
+        app: filebrowser
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # A new volume belongs to root. OnRootMismatch does not walk through all files at every start
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: filebrowser
+          # Slim leaves out ffmpeg and MuPDF, so there are no thumbnails of videos, PDF and Office files
+          image: docker.io/gtstef/filebrowser:2.1.1-stable-slim
+          env:
+            - name: FILEBROWSER_CONFIG
+              value: /config/config.yaml
+            - name: FILEBROWSER_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: filebrowser-oidc
+                  key: client-secret
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: filebrowser-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: filebrowser-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+spec:
+  selector:
+    app: filebrowser
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - files.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: filebrowser
+          port: 80
+      # Envoy cuts a response after 15s by default, and with it every large download
+      timeouts:
+        request: 0s
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+spec:
+  endpointSelector:
+    matchLabels:
+      app: filebrowser
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Keycloak, for the login
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

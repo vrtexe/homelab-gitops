@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-filebrowser
+  namespace: argocd
+  annotations:
+    # Ignores the defaults the API server fills in on Gateway resources
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vrtexe/homelab-gitops.git
+    targetRevision: HEAD
+    path: manifests/proxmox/filebrowser
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: filebrowser
+  syncPolicy:
+    # No prune: removing a file must not delete data, logins or storage
+    automated:
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
