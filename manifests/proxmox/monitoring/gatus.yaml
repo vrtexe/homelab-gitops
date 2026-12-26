@@ -75,6 +75,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: it-tools
+        group: home
+        url: https://tools.home.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: filebrowser
         group: home
         url: https://files.home.vrtexe.com/health
