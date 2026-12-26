@@ -38,6 +38,13 @@ data:
           - "[STATUS] == 200"
           - "[BODY].status == pass"
         alerts: *alerts
+      - name: miniflux
+        group: home
+        url: https://miniflux.home.vrtexe.com/healthcheck
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: openbao
         group: home
         # Answers 503 while sealed
@@ -360,6 +367,11 @@ data:
             success-threshold: 1
             description: "No good copy to Google Drive in the last day. The log of the job backup-google-drive in the namespace monitoring has the reason."
       - name: vaultwarden
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: miniflux
         group: backups
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat

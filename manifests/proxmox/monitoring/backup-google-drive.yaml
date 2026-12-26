@@ -142,6 +142,7 @@ data:
       copy headscale newest headscale db.sqlite.age
       copy keycloak postgres cnpg/pg-shared-2
       copy vaultwarden newest vaultwarden db.sqlite3.gz.age
+      copy miniflux newest miniflux db.dump.age
 
       list_copies > after || { fail "cannot list the copies on Google Drive"; return; }
       [ "$(grep -c "$now" after)" = "$copies" ] || fail "Google Drive does not list the new copies"
@@ -162,7 +163,7 @@ metadata:
   name: backup-google-drive
   namespace: monitoring
 spec:
-  # After the last backup job, Vaultwarden at 04:00
+  # After the backup jobs, the last ones run between 04:00 and 04:30
   schedule: "0 5 * * *"
   concurrencyPolicy: Forbid
   jobTemplate:

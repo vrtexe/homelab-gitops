@@ -137,6 +137,9 @@
     { matchDepNames: ["ghcr.io/fatedier/frp{c,s}"], groupName: "frp" },
     { matchFileNames: ["apps/proxmox-capi-operator.yaml", "manifests/proxmox/capi/**"], groupName: "Cluster API" },
 
+    // A new major version needs a dump and a restore
+    { matchDepNames: ["docker.io/library/postgres"], major: { enabled: false } },
+
     // Even minor versions are the stable line
     { matchDepNames: ["nginx"], allowedVersions: "/^\\d+\\.\\d*[02468]([.-]|$)/" },
 
@@ -151,6 +154,7 @@
         "cloudnative-pg",
         "ghcr.io/juanfont/headscale",
         "docker.io/vaultwarden/server",
+        "docker.io/miniflux/miniflux",
         "code.forgejo.org/forgejo-helm/forgejo",
         "ghcr.io/external-secrets/charts/external-secrets",
         "xpkg.upbound.io/crossplane-contrib/provider-keycloak",

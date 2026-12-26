@@ -1,0 +1,304 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: miniflux
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: miniflux-db
+  namespace: miniflux
+  annotations:
+    # Survives even a deletion of the application in Argo CD
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: miniflux-db
+  namespace: miniflux
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+# Only the backup job needs it: Miniflux reaches the database inside the pod, without a password
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: miniflux-db
+  namespace: miniflux
+spec:
+  # PostgreSQL reads the password only when it creates the database, so it must not rotate
+  refreshPolicy: CreatedOnce
+  target:
+    name: miniflux-db
+    creationPolicy: Owner
+    template:
+      data:
+        password: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: miniflux-db
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: miniflux
+  template:
+    metadata:
+      labels:
+        app: miniflux
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Keeps running next to Miniflux: it starts first and stops last
+        - name: db
+          image: docker.io/library/postgres:18.7-alpine3.24
+          restartPolicy: Always
+          args: [-c, shared_buffers=32MB]
+          env:
+            - name: POSTGRES_USER
+              value: miniflux
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: miniflux-db
+                  key: password
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, miniflux]
+            periodSeconds: 2
+            failureThreshold: 150
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: db
+              mountPath: /var/lib/postgresql
+            - name: run
+              mountPath: /var/run/postgresql
+      containers:
+        - name: miniflux
+          image: docker.io/miniflux/miniflux:2.3.7-distroless
+          env:
+            - name: DATABASE_URL
+              value: host=127.0.0.1 user=miniflux dbname=miniflux sslmode=disable
+            - name: RUN_MIGRATIONS
+              value: "1"
+            - name: BASE_URL
+              value: https://miniflux.home.vrtexe.com
+            - name: OAUTH2_PROVIDER
+              value: oidc
+            - name: OAUTH2_OIDC_PROVIDER_NAME
+              value: Keycloak
+            - name: OAUTH2_OIDC_DISCOVERY_ENDPOINT
+              value: https://auth.cloud.vrtexe.com/realms/homelab
+            - name: OAUTH2_CLIENT_ID
+              value: miniflux
+            - name: OAUTH2_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: miniflux-oidc
+                  key: client-secret
+            - name: OAUTH2_REDIRECT_URL
+              value: https://miniflux.home.vrtexe.com/oauth2/oidc/callback
+            # Who may log in is decided in miniflux-login.yaml
+            - name: OAUTH2_USER_CREATION
+              value: "1"
+            - name: OAUTH2_GROUP_CLAIM
+              value: groups
+            - name: OAUTH2_ADMIN_GROUP
+              value: /admins
+            - name: DISABLE_LOCAL_AUTH
+              value: "1"
+            # For Readeck. The network policy lets nothing else at home through
+            - name: INTEGRATION_ALLOW_PRIVATE_NETWORKS
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readiness
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /liveness
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: db
+          persistentVolumeClaim:
+            claimName: miniflux-db
+        - name: run
+          emptyDir:
+            sizeLimit: 1Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  selector:
+    app: miniflux
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    # For the backup job
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - miniflux.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: miniflux
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  endpointSelector:
+    matchLabels:
+      app: miniflux
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app: miniflux-backup
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Saves articles to http://readeck.readeck.svc
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: readeck
+            app: readeck
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Feeds and Keycloak: every public web server, but nothing at home
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
