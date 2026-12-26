@@ -82,10 +82,13 @@ spec:
         - ports:
             - port: "7000"
               protocol: TCP
-    # The local service of frpc-demo.yaml. A new one there needs a rule here
+    # The local services of frpc-demo.yaml. A new one there needs a rule here
     - toEndpoints:
         - matchLabels:
             app: demo-app
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: filebrowser
+            app: share
       toPorts:
         - ports:
             - port: "8080"

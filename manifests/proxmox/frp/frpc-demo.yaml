@@ -28,6 +28,13 @@ data:
     localPort = 80
     customDomains = ["demo.cloud.vrtexe.com"]
 
+    [[proxies]]
+    name = "share-public"
+    type = "http"
+    localIP = "share.filebrowser.svc"
+    localPort = 80
+    customDomains = ["share.cloud.vrtexe.com"]
+
     # The web page of frps, offered by the container "dashboard" in manifests/oci/frps-anubis.yaml
     [[visitors]]
     name = "frps-dashboard-visitor"
