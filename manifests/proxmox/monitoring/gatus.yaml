@@ -82,6 +82,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: paperless
+        group: home
+        url: https://paperless.home.vrtexe.com/accounts/login/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
@@ -411,6 +418,20 @@ data:
         alerts:
           - type: ntfy
             description: "The rotation of the Headscale key for Headplane did not succeed for 13 hours. The log of the last job headplane-key names the step. Headplane keeps working until its key expires."
+      # Not with the other backups below: this one goes straight to Google Drive, where backup-check does not look
+      - name: paperless
+        group: backups
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 10m
+        body: >-
+          query=_time:26h kubernetes.pod_namespace:=paperless kubernetes.container_name:=upload "paperless backup ok"
+          | stats count() runs | filter runs:=0
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "No good backup of Paperless for 26 hours. The log of the last job paperless-backup names the step."
 
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
