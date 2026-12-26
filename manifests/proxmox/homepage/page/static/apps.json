@@ -12,6 +12,7 @@
     { "name": "Readeck", "description": "Read later", "url": "https://readeck.home.vrtexe.com", "icon": "readeck.svg", "group": "Daily", "check": "home_readeck" },
     { "name": "Grafana", "description": "Graphs", "url": "https://grafana.home.vrtexe.com", "icon": "grafana.svg", "group": "Operate", "favourite": true, "check": "home_grafana" },
     { "name": "BookStack", "description": "Wiki", "url": "https://wiki.home.vrtexe.com", "icon": "bookstack.svg", "group": "Daily", "check": "home_bookstack" },
+    { "name": "Changes", "description": "Watch web pages", "url": "https://changes.home.vrtexe.com", "icon": "changedetection.svg", "group": "Daily", "check": "home_changedetection" },
     { "name": "Gatus", "description": "Status", "url": "https://status.home.vrtexe.com", "icon": "gatus.svg", "group": "Operate" },
     { "name": "Argo CD", "description": "Deployments", "url": "https://argocd.home.vrtexe.com", "icon": "argo-cd.svg", "group": "Operate", "check": "home_argocd" },
     { "name": "OpenBao", "description": "Secrets", "url": "https://vault.home.vrtexe.com", "icon": "openbao.svg", "group": "Operate", "check": "home_openbao" },

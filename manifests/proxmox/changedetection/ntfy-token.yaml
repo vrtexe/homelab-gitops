@@ -1,0 +1,70 @@
+# Copies the token that is generated in manifests/proxmox/monitoring/ntfy.yaml.
+# The account below can read this one Secret and nothing else
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ntfy-token-reader
+  namespace: changedetection
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ntfy-changedetection-reader
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [ntfy-changedetection]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ntfy-changedetection-reader
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ntfy-changedetection-reader
+subjects:
+  - kind: ServiceAccount
+    name: ntfy-token-reader
+    namespace: changedetection
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: monitoring
+  namespace: changedetection
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: monitoring
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: ntfy-token-reader
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ntfy-token
+  namespace: changedetection
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: monitoring
+    kind: SecretStore
+  target:
+    name: ntfy-token
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: token
+      remoteRef:
+        key: ntfy-changedetection
+        property: token

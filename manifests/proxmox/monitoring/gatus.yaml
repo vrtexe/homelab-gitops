@@ -125,6 +125,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: changedetection
+        group: home
+        url: https://changes.home.vrtexe.com/worker-health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].health_check.status == healthy"
+        alerts: *alerts
       - name: headplane
         group: home
         # Also fails when Headplane does not reach Headscale
@@ -194,6 +202,13 @@ data:
       - name: login-headplane
         group: home
         url: https://vpn.home.vrtexe.com/admin/assets/
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-changedetection
+        group: home
+        url: https://changes.home.vrtexe.com/
         interval: 2m
         client: *no-redirect
         conditions: *login

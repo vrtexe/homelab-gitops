@@ -1,0 +1,221 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: changedetection
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: changedetection-data
+  namespace: changedetection
+  annotations:
+    # Survives even a deletion of the application in Argo CD
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: changedetection
+  namespace: changedetection
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: changedetection
+  template:
+    metadata:
+      labels:
+        app: changedetection
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # The app has no variables for these settings. Only an empty volume gets them, later changes
+        # in the browser stay. Without schema_version, the app would run every old migration.
+        # ntfy refuses a message above 4096 bytes, so the text is cut
+        - name: first-settings
+          image: &image docker.io/dgtlmoon/changedetection.io:0.71.5@sha256:ec6510a6f983c9e472f88ab063c2b74b50d498b39ca57d0a1dd9c6051222b9be
+          command:
+            - sh
+            - -euc
+            - |
+              cd /datastore
+              [ ! -e changedetection.json ] || exit 0
+              cat > new.json <<EOF
+              {"settings": {"application": {
+                "schema_version": 36,
+                "history_snapshot_max_length": 20,
+                "notification_urls": ["ntfy://$NTFY_TOKEN@ntfy.monitoring.svc/web-changes"],
+                "notification_title": "{{watch_title}}",
+                "notification_body": "{{diff|truncate(900)}}\n{{watch_url}}",
+                "notification_format": "text"
+              }}}
+              EOF
+              mv new.json changedetection.json
+          env:
+            - name: NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-token
+                  key: token
+          securityContext: &containerSecurityContext
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources: &resources
+            requests:
+              cpu: 20m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts: &volumeMounts
+            - name: data
+              mountPath: /datastore
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: changedetection
+          image: *image
+          env:
+            - name: BASE_URL
+              value: https://changes.home.vrtexe.com
+            # Trusts the headers of the gateway. Without them, the app refuses the live updates of its own page
+            - name: USE_X_SETTINGS
+              value: "1"
+            # The app refuses private addresses by itself. This lets only alerts reach ntfy in the cluster
+            - name: ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE
+              value: "true"
+            - name: DISABLE_VERSION_CHECK
+              value: "true"
+            - name: LLM_FEATURES_DISABLED
+              value: "true"
+            - name: DISABLE_MCP
+              value: "true"
+            - name: LOGGER_LEVEL
+              value: INFO
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /worker-health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /worker-health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext: *containerSecurityContext
+          resources: *resources
+          volumeMounts: *volumeMounts
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: changedetection-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: changedetection
+  namespace: changedetection
+spec:
+  selector:
+    app: changedetection
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: changedetection
+  namespace: changedetection
+spec:
+  endpointSelector:
+    matchLabels:
+      app: changedetection
+  ingress:
+    # The app has no login of its own, so only the gateway may reach it
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app: ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # The watched pages: every public web server, but nothing at home
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

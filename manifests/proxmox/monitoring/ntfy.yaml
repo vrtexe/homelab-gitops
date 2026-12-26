@@ -23,6 +23,40 @@ spec:
         key: monitoring/ntfy
         property: gatus_token
 ---
+# The token of changedetection.io, which copies it in manifests/proxmox/changedetection/ntfy-token.yaml
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: ntfy-changedetection
+  namespace: monitoring
+spec:
+  # ntfy wants tk_ and exactly 29 characters
+  length: 29
+  digits: 8
+  symbols: 0
+  noUpper: true
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ntfy-changedetection
+  namespace: monitoring
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: ntfy-changedetection
+    creationPolicy: Owner
+    template:
+      data:
+        token: "tk_{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: ntfy-changedetection
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -76,13 +110,18 @@ spec:
                 secretKeyRef:
                   name: ntfy-auth
                   key: gatus_token
-            # The hash of gatus is a placeholder that no known password matches: it logs in by token only
+            - name: CHANGEDETECTION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-changedetection
+                  key: token
+            # The hash of the senders is a placeholder that no known password matches: they log in by token only
             - name: NTFY_AUTH_USERS
-              value: "phone:$(PHONE_PASSWORD_HASH):user,gatus:$2a$10$.....................................................:user"
+              value: "phone:$(PHONE_PASSWORD_HASH):user,gatus:$2a$10$.....................................................:user,changedetection:$2a$10$.....................................................:user"
             - name: NTFY_AUTH_ACCESS
-              value: "phone:homelab-alerts:read-only,gatus:homelab-alerts:write-only"
+              value: "phone:homelab-alerts:read-only,phone:web-changes:read-only,gatus:homelab-alerts:write-only,changedetection:web-changes:write-only"
             - name: NTFY_AUTH_TOKENS
-              value: "gatus:$(GATUS_TOKEN)"
+              value: "gatus:$(GATUS_TOKEN),changedetection:$(CHANGEDETECTION_TOKEN)"
           ports:
             - name: http
               containerPort: 8080

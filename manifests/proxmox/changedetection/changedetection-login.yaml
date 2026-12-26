@@ -1,0 +1,123 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: changedetection-oidc
+  namespace: changedetection
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: changedetection-oidc
+  namespace: changedetection
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: changedetection-oidc
+    creationPolicy: Owner
+    template:
+      data:
+        client-secret: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: changedetection-oidc
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: changedetection
+  namespace: changedetection
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - changes.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: changedetection
+          port: 80
+---
+# Without a login, for Gatus: shows only the number of workers
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: changedetection-health
+  namespace: changedetection
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - changes.home.vrtexe.com
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /worker-health
+      backendRefs:
+        - name: changedetection
+          port: 80
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: changedetection-login
+  namespace: changedetection
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: changedetection
+  oidc:
+    provider:
+      issuer: https://auth.cloud.vrtexe.com/realms/homelab
+      # Without these two, the gateway must reach Keycloak when it starts
+      authorizationEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/auth
+      tokenEndpoint: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/token
+    clientID: changedetection
+    clientSecret:
+      name: changedetection-oidc
+    redirectURL: https://changes.home.vrtexe.com/oauth2/callback
+    logoutPath: /oauth2/logout
+    cookieNames:
+      idToken: changedetection-id-token
+    # Background requests of an open page get 401 instead of a login page they cannot show
+    denyRedirect:
+      headers:
+        - name: Sec-Fetch-Mode
+          value: cors
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://auth.cloud.vrtexe.com/realms/homelab
+        audiences:
+          - changedetection
+        remoteJWKS:
+          uri: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/certs
+        extractFrom:
+          cookies:
+            - changedetection-id-token
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: admins
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: groups
+                valueType: StringArray
+                values:
+                  - /admins
