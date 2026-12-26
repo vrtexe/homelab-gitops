@@ -164,6 +164,21 @@ spec:
       targetPort: vhost-http
       protocol: TCP
 ---
+# The Blocky at home, for BlockyUI only: network-policies.yaml lets nobody else in
+apiVersion: v1
+kind: Service
+metadata:
+  name: blocky-home
+  namespace: frp
+spec:
+  selector:
+    app: frps
+  ports:
+    - name: http
+      port: 4000
+      targetPort: 4000
+      protocol: TCP
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:

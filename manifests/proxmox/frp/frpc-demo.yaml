@@ -35,6 +35,14 @@ data:
     localPort = 80
     customDomains = ["share.cloud.vrtexe.com"]
 
+    # Not public: frps opens this port only inside its pod, see the Service blocky-home in manifests/oci/frps-anubis.yaml
+    [[proxies]]
+    name = "blocky-home"
+    type = "tcp"
+    localIP = "blocky.blocky.svc"
+    localPort = 4000
+    remotePort = 4000
+
     # The web page of frps, offered by the container "dashboard" in manifests/oci/frps-anubis.yaml
     [[visitors]]
     name = "frps-dashboard-visitor"

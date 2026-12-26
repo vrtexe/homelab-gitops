@@ -73,6 +73,15 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # The API of the Blocky at home has no login
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blocky
+            app: blocky
+      toPorts:
+        - ports:
+            - port: "4000"
+              protocol: TCP
     # frpc connects from home through the host port.
     - fromEntities:
         - world

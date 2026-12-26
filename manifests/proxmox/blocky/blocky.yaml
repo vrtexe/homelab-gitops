@@ -17,6 +17,8 @@ data:
   config.yml: |
     ports:
       dns: 1053
+      # The API for BlockyUI on the Oracle cluster. It has no login, so see the network policy below
+      http: 4000
 
     connectIPVersion: v4
 
@@ -47,6 +49,8 @@ data:
       clientGroupsBlock:
         default:
           - ads
+      # Devices remember a blocked name for this long. With the default of 6 hours, a pause would not help them
+      blockTTL: 1m
       loading:
         strategy: fast
         downloads:
@@ -59,8 +63,11 @@ data:
     caching:
       maxItemsCount: 10000
 
+    # No names in error messages
     queryLog:
       type: none
+    log:
+      privacy: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -104,6 +111,9 @@ spec:
               hostPort: 53
               hostIP: 192.168.100.30
               protocol: TCP
+            - name: http
+              containerPort: 4000
+              protocol: TCP
           # Answered by Blocky itself, so a lost internet connection does not
           # restart the pod.
           readinessProbe:
@@ -136,3 +146,45 @@ spec:
         - name: config
           configMap:
             name: blocky-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blocky
+  namespace: blocky
+spec:
+  selector:
+    app: blocky
+  ports:
+    - name: http
+      port: 4000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blocky
+  namespace: blocky
+spec:
+  endpointSelector:
+    matchLabels:
+      app: blocky
+  ingress:
+    - fromEntities:
+        - all
+      toPorts:
+        - ports:
+            - port: "1053"
+              protocol: UDP
+            - port: "1053"
+              protocol: TCP
+    # Whoever reaches the API can switch the blocking off
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frpc
+      toPorts:
+        - ports:
+            - port: "4000"
+              protocol: TCP
