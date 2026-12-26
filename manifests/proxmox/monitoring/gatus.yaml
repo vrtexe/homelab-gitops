@@ -345,10 +345,11 @@ data:
           or kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.15
           or (kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.5
           and predict_linear(kubelet_volume_stats_available_bytes[3d], 14d) < 0)
+          or delta(kubelet_volume_stats_available_bytes{persistentvolumeclaim="victoria-logs"}[1d]) < -3e8
         conditions: *empty
         alerts:
           - type: ntfy
-            description: "A node disk is more than 75% full, a volume more than 85%, or a volume is full within 14 days."
+            description: "A node disk is more than 75% full, a volume more than 85%, or a volume is full within 14 days. If only victoria-logs is listed, the logs grew by more than 300 MB in a day, and about 40 MB are normal. The label cluster in the logs shows where they come from. To stop the logs of Oracle, set replicas to 0 in manifests/proxmox/observability/oracle-logs.yaml. Argo CD undoes a change that is made only in the cluster."
       - name: restarts
         group: nodes
         url: *metrics
@@ -440,6 +441,8 @@ data:
         alerts:
           - type: ntfy
             description: "With a phase: the sync of this application failed. With a name only: it is out of sync or not healthy for 20 minutes. Without a name: the figures of Argo CD are missing."
+      # The relay for the logs of Oracle sets the label cluster itself (oracle-logs.yaml). The other checks of logs
+      # leave that cluster out, so a broken-in server there cannot turn them green or red.
       # Both nodes write a line at least every two minutes. Without this check, a collector
       # that stopped would leave the two checks below green
       - name: logs
@@ -449,7 +452,7 @@ data:
         headers: *form
         interval: 2m
         body: >-
-          query=_time:15m
+          query=_time:15m !cluster:=oracle
           | stats count() if (kubernetes.pod_node_name:=vm-control-plane-1) "vm-control-plane-1",
           count() if (kubernetes.pod_node_name:=vm-node-1) "vm-node-1"
           | filter "vm-control-plane-1":=0 or "vm-node-1":=0
@@ -457,7 +460,20 @@ data:
         alerts:
           - type: ntfy
             description: "No logs from the node with the value 0 for 15 minutes, or VictoriaLogs does not answer."
-      # Container logs alone keep the check above green, but the two checks below read node logs
+      # CrowdSec there writes a line every few seconds
+      - name: logs-oracle
+        group: nodes
+        url: *logs
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=_time:15m cluster:=oracle | stats count() rows | filter rows:=0
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "No logs from the Oracle cluster for 15 minutes. The collector there keeps them and sends them later. If the check frp is red too, the tunnel is down."
+      # Container logs alone keep the check "logs" green, but the two checks below read node logs
       - name: node-logs
         group: nodes
         url: *logs
@@ -465,7 +481,7 @@ data:
         headers: *form
         interval: 2m
         body: >-
-          query=_time:3h {file!=""}
+          query=_time:3h !cluster:=oracle {file!=""}
           | stats count() if (kubernetes.pod_node_name:=vm-control-plane-1) "vm-control-plane-1",
           count() if (kubernetes.pod_node_name:=vm-node-1) "vm-node-1"
           | filter "vm-control-plane-1":=0 or "vm-node-1":=0
@@ -481,7 +497,7 @@ data:
         interval: 2m
         # A new collector reads old kernel lines again, so the time inside the line counts
         body: >-
-          query=_time:1h {file="/var/log/kernel.log"} ("Killed process" or "Sending SIGKILL to cgroup")
+          query=_time:1h !cluster:=oracle {file="/var/log/kernel.log"} ("Killed process" or "Sending SIGKILL to cgroup")
           | extract "[<at>]" | math now() - at as age | filter age:<1h
           | extract "Killed process <_> (<killed>)"
           | extract if (killed:"") "/sys/fs/cgroup/<killed>\""
@@ -498,7 +514,7 @@ data:
         headers: *form
         interval: 2m
         body: >-
-          query=_time:15m {file="/var/log/kubelet.log"} err:"restarting failed"
+          query=_time:15m !cluster:=oracle {file="/var/log/kubelet.log"} err:"restarting failed"
           | extract "back-off <delay> restarting failed container=<container> pod=<pod>(" from err
           | filter delay:in(40s,1m20s,2m40s,5m0s)
           | stats by (kubernetes.pod_node_name, pod, container) count() lines | sort by (lines desc) | limit 5
@@ -515,7 +531,7 @@ data:
         headers: *form
         interval: 10m
         body: >-
-          query=_time:13h kubernetes.pod_namespace:=headplane kubernetes.container_name:=rotate "rotation ok"
+          query=_time:13h !cluster:=oracle kubernetes.pod_namespace:=headplane kubernetes.container_name:=rotate "rotation ok"
           | stats count() runs | filter runs:=0
         conditions: *empty
         alerts:
@@ -529,7 +545,7 @@ data:
         headers: *form
         interval: 10m
         body: >-
-          query=_time:26h kubernetes.pod_namespace:=paperless kubernetes.container_name:=upload "paperless backup ok"
+          query=_time:26h !cluster:=oracle kubernetes.pod_namespace:=paperless kubernetes.container_name:=upload "paperless backup ok"
           | stats count() runs | filter runs:=0
         conditions: *empty
         alerts:
