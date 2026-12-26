@@ -149,6 +149,76 @@ data:
           - "[STATUS] == 200"
           - "[BODY].database == ok"
         alerts: *alerts
+      # The gateway sends these pages to the login. If a login policy is missing, the page is open, and the
+      # checks above do not notice, because their addresses need no login. Some apps redirect by themselves,
+      # so each address here is one where only the gateway gives this answer
+      - name: login-homepage
+        group: home
+        url: https://start.home.vrtexe.com/
+        interval: 2m
+        client: &no-redirect
+          ignore-redirect: true
+        conditions: &login
+          - "[STATUS] == 302"
+        alerts: &login-alert
+          - type: ntfy
+            description: "The gateway does not ask for the login. Without its SecurityPolicy, everybody at home and in the VPN can open this page."
+      - name: login-gatus
+        group: home
+        url: https://status.home.vrtexe.com/
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-theme-preview
+        group: home
+        url: https://themes.home.vrtexe.com/
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-frp
+        group: home
+        url: https://frp.home.vrtexe.com/static/
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-headplane
+        group: home
+        url: https://vpn.home.vrtexe.com/admin/assets/
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-readeck
+        group: home
+        url: https://readeck.home.vrtexe.com/login/oidc
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
+        alerts: *login-alert
+      - name: login-miniflux
+        group: home
+        # Miniflux answers 302 to every address below /oauth2. Only the gateway refuses this one
+        url: https://miniflux.home.vrtexe.com/oauth2/gateway
+        interval: 2m
+        client: *no-redirect
+        conditions:
+          - "[STATUS] == 401"
+        alerts: *login-alert
+      - name: blocky
+        group: home
+        url: 192.168.100.30
+        interval: 2m
+        # Blocky answers this name itself, so a lost internet connection raises no alert here
+        dns:
+          query-name: start.home.vrtexe.com
+          query-type: A
+        conditions:
+          - "[DNS_RCODE] == NOERROR"
+          - "[BODY] == 192.168.100.30"
+        alerts: *alerts
       - name: keycloak
         group: cloud
         url: https://auth.cloud.vrtexe.com/realms/homelab/.well-known/openid-configuration
@@ -202,12 +272,13 @@ data:
           or absent_over_time(node_memory_working_set_bytes{node="vm-control-plane-1"}[15m])
           or absent_over_time(node_memory_working_set_bytes{node="vm-node-1"}[15m])
           or absent_over_time(kubelet_volume_stats_capacity_bytes[15m])
+          or absent_over_time(container_memory_working_set_bytes{namespace="tailscale",container="tailscale"}[15m])
           or count(count by (__name__, node) (last_over_time({cluster="",__name__=~"machine_memory_bytes|container_fs_usage_bytes|container_fs_limit_bytes|container_pressure_memory_waiting_seconds_total|container_start_time_seconds"}[15m]))) < 10
         conditions: &empty
           - "[BODY].data.result == []"
         alerts:
           - type: ntfy
-            description: "Figures are missing for 15 minutes, or VictoriaMetrics does not answer. A number below 10 without a node means that figures for the checks below have disappeared."
+            description: "Figures are missing for 15 minutes, or VictoriaMetrics does not answer. A number below 10 without a node means that figures for the checks below have disappeared. The namespace tailscale means that the VPN router at home has stopped, so a phone away from home reaches no app and gets no alerts."
       # The three checks below also cover the Oracle servers. This one notices when the figures of one of them stop.
       # The number in the last line is five figures for each server
       - name: metrics-oracle
