@@ -36,6 +36,13 @@ data:
       },
       {
        "type": "link",
+       "title": "Oracle overview",
+       "url": "/d/oracle",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
        "title": "One application",
        "url": "/d/application",
        "icon": "dashboard",
@@ -59,7 +66,7 @@ data:
         "x": 0,
         "y": 0,
         "w": 8,
-        "h": 6
+        "h": 7
        },
        "targets": [
         {
@@ -134,7 +141,7 @@ data:
         "x": 8,
         "y": 0,
         "w": 8,
-        "h": 6
+        "h": 7
        },
        "targets": [
         {
@@ -209,7 +216,7 @@ data:
         "x": 16,
         "y": 0,
         "w": 8,
-        "h": 6
+        "h": 7
        },
        "targets": [
         {
@@ -282,7 +289,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 12,
         "h": 9
        },
@@ -382,7 +389,7 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 6,
+        "y": 7,
         "w": 12,
         "h": 9
        },
@@ -482,7 +489,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 16,
         "w": 12,
         "h": 15
        },
@@ -494,8 +501,8 @@ data:
           "uid": "victoria-metrics"
          },
          "range": false,
-         "expr": "sort_desc(topk(10, union(sum by (namespace, pod) (container_memory_working_set_bytes{cluster=\"oracle\", pod!=\"\"}), sum by (id) (container_memory_working_set_bytes{cluster=\"oracle\", id!=\"\"}))))",
-         "legendFormat": "{{pod}}{{id}}",
+         "expr": "sort_desc(topk(10, union(sum by (namespace, pod) (container_memory_working_set_bytes{cluster=\"oracle\", pod!=\"\"}), sum by (node, id) (container_memory_working_set_bytes{cluster=\"oracle\", id!=\"\"}))))",
+         "legendFormat": "{{pod}}{{node}}{{id}}",
          "instant": true
         }
        ],
@@ -558,9 +565,1014 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 16,
         "w": 12,
         "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (namespace, pod, container) (changes_prometheus(container_start_time_seconds{cluster=\"oracle\"}[$__range])) > 0",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No restarts",
+         "custom": {
+          "align": "left"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Restarts"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 90
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Restarts",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "indexByName": {
+           "Value": 0,
+           "namespace": 1,
+           "pod": 2,
+           "container": 3
+          },
+          "renameByName": {
+           "namespace": "Namespace",
+           "pod": "Pod",
+           "container": "Container",
+           "Value": "Restarts"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+  oracle.json: |
+    {
+     "uid": "oracle",
+     "title": "Oracle overview",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "All machines",
+       "url": "/d/machines",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "One application",
+       "url": "/d/application?var-cluster=oracle",
+       "icon": "dashboard",
+       "keepTime": true
+      }
+     ],
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 26,
+       "type": "bargauge",
+       "title": "Memory in use",
+       "description": "Share of the installed memory. Red from 85%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "node_memory_working_set_bytes{cluster=\"oracle\"} / on(node) machine_memory_bytes",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.85
+           }
+          ]
+         },
+         "displayName": "${__field.labels.node}"
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 27,
+       "type": "bargauge",
+       "title": "CPU in use",
+       "description": "Average of the last minutes, as a share of all processor cores of the server.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "rate(node_cpu_usage_seconds_total{cluster=\"oracle\"}[5m]) / on(node) machine_cpu_cores",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "displayName": "${__field.labels.node}"
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 28,
+       "type": "bargauge",
+       "title": "Server disk in use",
+       "description": "Red from 75%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "container_fs_usage_bytes{cluster=\"oracle\"} / container_fs_limit_bytes",
+         "legendFormat": "{{node}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.75
+           }
+          ]
+         },
+         "displayName": "${__field.labels.node}"
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 29,
+       "type": "stat",
+       "title": "Container restarts",
+       "description": "In the selected time.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(changes_prometheus(container_start_time_seconds{cluster=\"oracle\"}[$__range]))",
+         "legendFormat": "Restarts",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 30,
+       "type": "timeseries",
+       "title": "Memory of the servers",
+       "description": "The dashed lines are the installed memory.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "node_memory_working_set_bytes{cluster=\"oracle\"}",
+         "legendFormat": "{{node}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "machine_memory_bytes{cluster=\"oracle\"}",
+         "legendFormat": "{{node}} installed"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "oracle"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/ installed$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 31,
+       "type": "timeseries",
+       "title": "CPU of the servers",
+       "description": "Processor cores in use. The dashed lines are the installed cores.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "rate(node_cpu_usage_seconds_total{cluster=\"oracle\"}[$__rate_interval])",
+         "legendFormat": "{{node}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "machine_cpu_cores{cluster=\"oracle\"}",
+         "legendFormat": "{{node}} installed"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "decimals": 1,
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false,
+          "axisLabel": "Cores"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "oracle"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/ installed$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 32,
+       "type": "timeseries",
+       "title": "Network: received",
+       "description": "Bytes per second on the network card of each server. Traffic between two Oracle servers counts at both.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "rate(container_network_receive_bytes_total{cluster=\"oracle\"}[$__rate_interval])",
+         "legendFormat": "{{node}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "oracle"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/ installed$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 33,
+       "type": "timeseries",
+       "title": "Network: sent",
+       "description": "Bytes per second on the network card of each server. Traffic between two Oracle servers counts at both.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "rate(container_network_transmit_bytes_total{cluster=\"oracle\"}[$__rate_interval])",
+         "legendFormat": "{{node}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "Bps",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "oracle"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/ installed$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 34,
+       "type": "bargauge",
+       "title": "Biggest pods by memory",
+       "description": "Now. Select a bar to open the pod.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{cluster=\"oracle\", pod!=\"\"})))",
+         "legendFormat": "{{pod}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "links": [
+          {
+           "title": "Open this pod",
+           "url": "/d/application?var-cluster=oracle&var-namespace=${__field.labels.namespace}&var-pod=${__field.labels.pod}&${__url_time_range}"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 35,
+       "type": "bargauge",
+       "title": "Biggest pods by CPU",
+       "description": "Processor cores, average of the last five minutes. Select a bar to open the pod.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sort_desc(topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{cluster=\"oracle\", pod!=\"\"}[5m]))))",
+         "legendFormat": "{{pod}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "min": 0,
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 3,
+         "links": [
+          {
+           "title": "Open this pod",
+           "url": "/d/application?var-cluster=oracle&var-namespace=${__field.labels.namespace}&var-pod=${__field.labels.pod}&${__url_time_range}"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 36,
+       "type": "table",
+       "title": "Container restarts in the selected time",
+       "description": "Replacing a pod with a new one does not count as a restart.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 9
        },
        "targets": [
         {
@@ -660,6 +1672,13 @@ data:
        "type": "link",
        "title": "All machines",
        "url": "/d/machines",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Oracle overview",
+       "url": "/d/oracle",
        "icon": "dashboard",
        "keepTime": true
       },
@@ -1671,6 +2690,13 @@ data:
        "type": "link",
        "title": "Logs",
        "url": "/d/logs?${namespace:queryparam}&${pod:queryparam}",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Oracle overview",
+       "url": "/d/oracle",
        "icon": "dashboard",
        "keepTime": true
       }
