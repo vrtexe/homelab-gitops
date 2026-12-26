@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: test-envoy-gateway
+  name: proxmox-envoy-gateway
   namespace: argocd
 spec:
   project: default
@@ -9,6 +9,9 @@ spec:
     path: .
     repoURL: oci://docker.io/envoyproxy/gateway-helm
     targetRevision: v1.8.6
+    helm:
+      # The release name is part of immutable selectors, so it keeps the old application name.
+      releaseName: test-envoy-gateway
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: envoy-gateway-system
