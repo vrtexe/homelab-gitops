@@ -73,6 +73,7 @@
     // Headscale is published with and without a leading v
     { matchDepNames: ["ghcr.io/juanfont/headscale"], overridePackageName: "headscale/headscale", allowedVersions: "/^\\d/" },
     { matchDepNames: ["ghcr.io/0xerr0r/blocky"], overridePackageName: "spx01/blocky" },
+    { matchDepNames: ["ghcr.io/paperless-ngx/paperless-ngx"], overridePackageName: "paperlessngx/paperless-ngx" },
     { matchDepNames: ["quay.io/openbao/openbao"], overridePackageName: "openbao/openbao" },
     { matchDepNames: ["quay.io/keycloak/keycloak"], overridePackageName: "keycloak/keycloak" },
     {
@@ -165,6 +166,7 @@
         "codeberg.org/readeck/readeck",
         "docker.io/vaultwarden/server",
         "docker.io/miniflux/miniflux",
+        "ghcr.io/paperless-ngx/paperless-ngx",
         "code.forgejo.org/forgejo-helm/forgejo",
         "ghcr.io/external-secrets/charts/external-secrets",
         "xpkg.upbound.io/crossplane-contrib/provider-keycloak",
