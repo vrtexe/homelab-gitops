@@ -183,6 +183,40 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+        # Shows uploaded web pages, see pages.yaml. In this pod, because the volume allows only one node
+        - name: pages
+          image: nginx:1.30.9-alpine
+          command: [nginx, -c, /config/nginx.conf, -g, daemon off;]
+          ports:
+            - name: pages
+              containerPort: 8081
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /.health
+              port: pages
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: pages-config
+              mountPath: /config
+              readOnly: true
+            # Not "shared/sites": after deleting and creating that folder again, the old one would stay mounted
+            - name: data
+              mountPath: /srv/shared
+              subPath: shared
+              readOnly: true
+            - name: pages-tmp
+              mountPath: /var/cache/nginx
       volumes:
         - name: config
           configMap:
@@ -193,6 +227,12 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 5Gi
+        - name: pages-config
+          configMap:
+            name: pages-config
+        - name: pages-tmp
+          emptyDir:
+            sizeLimit: 16Mi
 ---
 apiVersion: v1
 kind: Service
@@ -206,6 +246,10 @@ spec:
     - name: http
       port: 80
       targetPort: http
+      protocol: TCP
+    - name: pages
+      port: 8081
+      targetPort: pages
       protocol: TCP
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -247,12 +291,16 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+            - port: "8081"
+              protocol: TCP
     # Kubelet probes
     - fromEntities:
         - host
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+            - port: "8081"
               protocol: TCP
   egress:
     - toEndpoints:

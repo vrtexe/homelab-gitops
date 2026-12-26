@@ -1,0 +1,57 @@
+# Shows the folder "Shared/sites" of FileBrowser as web pages. There is no login: everybody at home and
+# in the VPN can open them. The server is the container "pages" in filebrowser.yaml, next to the volume.
+# nginx reads this only at the start. After a change: kubectl -n filebrowser rollout restart deployment filebrowser
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pages-config
+  namespace: filebrowser
+data:
+  nginx.conf: |
+    pid /var/cache/nginx/nginx.pid;
+    events {}
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      charset utf-8;
+      charset_types text/css text/javascript text/plain text/xml application/javascript application/json image/svg+xml;
+      access_log off;
+      server_tokens off;
+      server {
+        listen 8081;
+        root /srv/shared/sites;
+        autoindex on;
+        # Otherwise /example-page leads to an address with the port 8081
+        absolute_redirect off;
+        # The browser asks every time whether a file has changed, so a new upload shows at once
+        add_header Cache-Control no-cache always;
+        add_header X-Content-Type-Options nosniff always;
+        location ~ /\. {
+          return 404;
+        }
+        # Works without any uploaded file, and starts with a dot so that no page can have this address
+        location = /.health {
+          return 200;
+        }
+      }
+    }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: pages
+  namespace: filebrowser
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - pages.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: filebrowser
+          port: 8081
+      # Envoy cuts a response after 15s by default, and with it a large picture or video
+      timeouts:
+        request: 0s
