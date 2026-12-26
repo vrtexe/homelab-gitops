@@ -271,6 +271,14 @@ spec:
       # Envoy cuts a response after 15s by default, and with it every large download
       timeouts:
         request: 0s
+    # No backend: refuses a write that a page at another address starts. Browsers send the login along
+    # from every name under vrtexe.com, also from a page in "Public"
+    - matches:
+        - method: POST
+          headers:
+            - name: Sec-Fetch-Site
+              type: RegularExpression
+              value: (same|cross)-site
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
