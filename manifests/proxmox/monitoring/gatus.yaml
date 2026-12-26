@@ -486,6 +486,11 @@ data:
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat
         alerts: *backup-alerts
+      - name: filebrowser
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
 ---
 apiVersion: apps/v1
 kind: Deployment

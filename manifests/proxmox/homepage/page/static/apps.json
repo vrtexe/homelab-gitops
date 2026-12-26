@@ -25,6 +25,7 @@
   "backups": {
     "backups_vaultwarden": "Vaultwarden",
     "backups_miniflux": "Miniflux",
+    "backups_filebrowser": "Files",
     "backups_forgejo": "Forgejo",
     "backups_readeck": "Readeck",
     "backups_openbao": "OpenBao",

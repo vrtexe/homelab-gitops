@@ -127,6 +127,8 @@ spec:
                   check readeck readeck 26h db.sqlite3.gz.age
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age
                   check miniflux miniflux 26h db.dump.age
+                  # Written only by a good run, which starts at 22:30 and may take three hours
+                  check filebrowser filebrowser 27h snapshots.txt
                   # Gatus cannot report its own failure. The token goes through the environment, out of the process list
                   [ $exit_code = 0 ] || RCLONE_HEADER="Authorization: Bearer $NTFY_TOKEN" rclone copyurl --stdout \
                     "http://ntfy/homelab-alerts/publish?title=backup-check&message=Gatus+does+not+accept+all+results,+so+alerts+may+be+missing." > /dev/null
