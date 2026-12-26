@@ -103,6 +103,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: papra
+        group: home
+        url: https://papra.home.vrtexe.com/api/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].isEverythingOk == true"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
@@ -224,6 +232,15 @@ data:
         group: home
         # Miniflux answers 302 to every address below /oauth2. Only the gateway refuses this one
         url: https://miniflux.home.vrtexe.com/oauth2/gateway
+        interval: 2m
+        client: *no-redirect
+        conditions:
+          - "[STATUS] == 401"
+        alerts: *login-alert
+      - name: login-papra
+        group: home
+        # Papra itself answers 302 here. Only the gateway refuses it
+        url: https://papra.home.vrtexe.com/api/auth/oauth2/callback/gateway
         interval: 2m
         client: *no-redirect
         conditions:
