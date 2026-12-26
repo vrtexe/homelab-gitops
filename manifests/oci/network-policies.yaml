@@ -82,6 +82,14 @@ spec:
         - ports:
             - port: "4000"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: log-collector
+            app.kubernetes.io/name: vlagent
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
     # frpc connects from home through the host port.
     - fromEntities:
         - world

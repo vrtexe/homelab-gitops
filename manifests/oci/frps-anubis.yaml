@@ -164,6 +164,21 @@ spec:
       targetPort: vhost-http
       protocol: TCP
 ---
+# The log store at home, for the log collector only: network-policies.yaml lets nobody else in
+apiVersion: v1
+kind: Service
+metadata:
+  name: logs-home
+  namespace: frp
+spec:
+  selector:
+    app: frps
+  ports:
+    - name: http
+      port: 9428
+      targetPort: 9428
+      protocol: TCP
+---
 # The Blocky at home, for BlockyUI only: network-policies.yaml lets nobody else in
 apiVersion: v1
 kind: Service
