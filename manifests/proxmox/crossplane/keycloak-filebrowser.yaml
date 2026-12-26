@@ -43,3 +43,32 @@ spec:
       name: filebrowser
   providerConfigRef:
     name: default
+---
+# Administrators of FileBrowser. They must have logged in once before they join: an administrator
+# gets no private folder at the first login and sees the folders of all users instead
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: files-admins
+spec:
+  forProvider:
+    name: files-admins
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Memberships
+metadata:
+  name: files-admins
+spec:
+  forProvider:
+    realmIdRef:
+      name: homelab
+    groupIdRef:
+      name: files-admins
+    members:
+      - vangel
+  providerConfigRef:
+    name: default
