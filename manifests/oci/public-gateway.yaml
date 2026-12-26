@@ -10,6 +10,14 @@ spec:
     kubernetes:
       useListenerPortAsContainerPort: true
       envoyDaemonSet:
+        container:
+          # Envoy also refuses new requests shortly before 80% of the limit
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
         patch:
           type: StrategicMerge
           value:
