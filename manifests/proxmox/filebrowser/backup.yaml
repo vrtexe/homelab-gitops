@@ -162,8 +162,8 @@ spec:
                     printf %s "$RESTIC_PASSWORD" | ./age -r "$AGE_RECIPIENT" -o filebrowser-password.age
                     rclone copy filebrowser-password.age "$DRIVE"
                   fi
-                  ./restic backup --host filebrowser /work/filebrowser.sqlite /data/private /data/shared
-                  ./restic forget --keep-daily 30 --keep-monthly 12 --prune
+                  ./restic backup --host filebrowser /work/filebrowser.sqlite /data/private /data/shared /data/public
+                  ./restic forget --group-by host --keep-daily 30 --keep-monthly 12 --prune
                   # Reads another part of the copies every day, and all of them within a month
                   ./restic check --read-data-subset "$(date -u +%d)/31"
                   # Written only by a good run: backup-check reads its age
