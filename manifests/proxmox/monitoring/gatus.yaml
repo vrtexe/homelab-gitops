@@ -305,6 +305,24 @@ data:
         alerts:
           - type: ntfy
             description: "The disk of the Proxmox host reports a fault, has new bad blocks in the last day, has used 80% of its write life or jumped by more than 5% in a day, or is hotter than 65 degrees for 30 minutes. Check the backups first."
+      # A failed sync leaves an application "Healthy", so the check "argocd" does not see it. A normal
+      # rollout takes less than a minute. The counter grows once, after Argo CD has given up all
+      # retries, so a failure is shown for an hour. An application that stays out of sync stays red
+      - name: argocd-sync
+        group: home
+        url: *metrics
+        method: POST
+        headers: *form
+        interval: 2m
+        body: >-
+          query=max_over_time(up{job="argocd"}[15m]) == 0
+          or absent_over_time(argocd_app_info[15m])
+          or topk(5, sum by (name, phase) (increase(argocd_app_sync_total[1h])) > 0)
+          or topk(5, sum by (name) (count_over_time(argocd_app_info{sync_status!="Synced" or health_status!~"Healthy|Suspended"}[20m])) >= 18)
+        conditions: *empty
+        alerts:
+          - type: ntfy
+            description: "With a phase: the sync of this application failed. With a name only: it is out of sync or not healthy for 20 minutes. Without a name: the figures of Argo CD are missing."
       # Both nodes write a line at least every two minutes. Without this check, a collector
       # that stopped would leave the two checks below green
       - name: logs
