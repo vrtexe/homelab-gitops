@@ -43,6 +43,13 @@ data:
       },
       {
        "type": "link",
+       "title": "Proxmox overview",
+       "url": "/d/proxmox",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
        "title": "One application",
        "url": "/d/application",
        "icon": "dashboard",
@@ -57,7 +64,7 @@ data:
        "id": 19,
        "type": "bargauge",
        "title": "Memory in use",
-       "description": "Share of the installed memory. Red from 85%, like the alert.",
+       "description": "Share of the installed memory. Red from 85%, for Proxmox from 90%, like the alerts. The two home nodes run on the machine \"proxmox\", so their memory is part of its memory.",
        "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -66,7 +73,7 @@ data:
         "x": 0,
         "y": 0,
         "w": 8,
-        "h": 7
+        "h": 8
        },
        "targets": [
         {
@@ -78,6 +85,17 @@ data:
          "range": false,
          "expr": "node_memory_working_set_bytes / on(node) machine_memory_bytes",
          "legendFormat": "{{node}}",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_host_memory_used_bytes / proxmox_host_memory_bytes",
+         "legendFormat": "proxmox",
          "instant": true
         }
        ],
@@ -104,7 +122,32 @@ data:
           ]
          }
         },
-        "overrides": []
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "green",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 0.9
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
        },
        "options": {
         "orientation": "horizontal",
@@ -141,7 +184,7 @@ data:
         "x": 8,
         "y": 0,
         "w": 8,
-        "h": 7
+        "h": 8
        },
        "targets": [
         {
@@ -153,6 +196,17 @@ data:
          "range": false,
          "expr": "rate(node_cpu_usage_seconds_total[5m]) / on(node) machine_cpu_cores @ end()",
          "legendFormat": "{{node}}",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_host_cpu_ratio",
+         "legendFormat": "proxmox",
          "instant": true
         }
        ],
@@ -207,7 +261,7 @@ data:
        "id": 21,
        "type": "bargauge",
        "title": "Disk in use",
-       "description": "Red from 75%, like the alert.",
+       "description": "Red from 75%, for Proxmox from 70%, like the alerts. For Proxmox this is the pool that holds the disks of the two home nodes and all volumes.",
        "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -216,7 +270,7 @@ data:
         "x": 16,
         "y": 0,
         "w": 8,
-        "h": 7
+        "h": 8
        },
        "targets": [
         {
@@ -228,6 +282,17 @@ data:
          "range": false,
          "expr": "container_fs_usage_bytes / container_fs_limit_bytes",
          "legendFormat": "{{node}}",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_storage_used_bytes{storage=\"local-lvm\"} / proxmox_storage_bytes",
+         "legendFormat": "proxmox",
          "instant": true
         }
        ],
@@ -254,7 +319,32 @@ data:
           ]
          }
         },
-        "overrides": []
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "green",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 0.7
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
        },
        "options": {
         "orientation": "horizontal",
@@ -289,7 +379,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 8,
         "w": 12,
         "h": 9
        },
@@ -303,6 +393,16 @@ data:
          "range": true,
          "expr": "node_memory_working_set_bytes / on(node) machine_memory_bytes",
          "legendFormat": "{{node}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_host_memory_used_bytes / proxmox_host_memory_bytes",
+         "legendFormat": "proxmox"
         }
        ],
        "fieldConfig": {
@@ -360,6 +460,21 @@ data:
             "value": {
              "mode": "fixed",
              "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
             }
            }
           ]
@@ -389,7 +504,7 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 8,
         "w": 12,
         "h": 9
        },
@@ -403,6 +518,16 @@ data:
          "range": true,
          "expr": "rate(node_cpu_usage_seconds_total[$__rate_interval]) / on(node) machine_cpu_cores @ end()",
          "legendFormat": "{{node}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_host_cpu_ratio",
+         "legendFormat": "proxmox"
         }
        ],
        "fieldConfig": {
@@ -463,6 +588,21 @@ data:
             }
            }
           ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
          }
         ]
        },
@@ -489,7 +629,7 @@ data:
        },
        "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 17,
         "w": 12,
         "h": 15
        },
@@ -565,7 +705,7 @@ data:
        },
        "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 17,
         "w": 12,
         "h": 15
        },
@@ -674,6 +814,13 @@ data:
        "type": "link",
        "title": "Home overview",
        "url": "/d/home",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Proxmox overview",
+       "url": "/d/proxmox",
        "icon": "dashboard",
        "keepTime": true
       },
@@ -1645,6 +1792,1023 @@ data:
       }
      ]
     }
+  proxmox.json: |
+    {
+     "uid": "proxmox",
+     "title": "Proxmox overview",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "All machines",
+       "url": "/d/machines",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Oracle overview",
+       "url": "/d/oracle",
+       "icon": "dashboard",
+       "keepTime": true
+      }
+     ],
+     "annotations": {
+      "list": []
+     },
+     "panels": [
+      {
+       "id": 37,
+       "type": "bargauge",
+       "title": "Memory in use",
+       "description": "Share of the installed memory. About 80% is normal, because the two virtual machines own most of it. Red from 90%, like the alert.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_host_memory_used_bytes / proxmox_host_memory_bytes",
+         "legendFormat": "proxmox",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 38,
+       "type": "bargauge",
+       "title": "CPU in use",
+       "description": "Share of all processor cores.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_host_cpu_ratio",
+         "legendFormat": "proxmox",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 39,
+       "type": "bargauge",
+       "title": "Storage in use",
+       "description": "Red from 70%, like the alert. The storage local-lvm is the pool that holds the disks of the virtual machines and all volumes. When it or its records are full, all writes stop. The storage local is the system disk of the host.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 6
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_storage_used_bytes / (proxmox_storage_bytes > 0)",
+         "legendFormat": "{{storage}}",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_pool_metadata_used_bytes / proxmox_pool_metadata_bytes",
+         "legendFormat": "Records of local-lvm",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.7
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 38,
+        "maxVizHeight": 38,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 40,
+       "type": "stat",
+       "title": "Disk health",
+       "description": "What the disk says about itself. A healthy disk says PASSED.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_disk_info",
+         "legendFormat": "{{health}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "red"
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/^(PASSED|OK)$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 41,
+       "type": "stat",
+       "title": "Disk life used",
+       "description": "Red from 80%, like the alert. Proxmox calls this figure \"Wearout\". On this disk it counts what is used. The maker does not document this, it follows from the other figures of the disk.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_disk_life_used_percent",
+         "legendFormat": "Life used",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percent",
+         "decimals": 0,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 80
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 42,
+       "type": "stat",
+       "title": "Bad blocks",
+       "description": "Blocks that the disk replaced or could not read, since it was made.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(proxmox_disk_errors)",
+         "legendFormat": "Bad blocks",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "none",
+         "decimals": 0,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 43,
+       "type": "stat",
+       "title": "Disk temperature",
+       "description": "Red from 65 degrees, like the alert. The temperature of the processor is not collected.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_disk_temperature_celsius",
+         "legendFormat": "Temperature",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "celsius",
+         "decimals": 0,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 65
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+       }
+      },
+      {
+       "id": 44,
+       "type": "timeseries",
+       "title": "Memory of the host",
+       "description": "The dashed line is the installed memory.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_host_memory_used_bytes",
+         "legendFormat": "proxmox"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_host_memory_bytes",
+         "legendFormat": "proxmox installed"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byRegexp",
+           "options": "/ installed$/"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 45,
+       "type": "timeseries",
+       "title": "CPU of the host",
+       "description": "Share of all processor cores.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_host_cpu_ratio",
+         "legendFormat": "proxmox"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "proxmox"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 46,
+       "type": "timeseries",
+       "title": "Space used in the storages",
+       "description": "The dashed line is the size of the pool local-lvm.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_storage_used_bytes",
+         "legendFormat": "{{storage}}"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_storage_bytes{storage=\"local-lvm\"}",
+         "legendFormat": "Size of {{storage}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "min": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "local-lvm"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "local"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Size of local-lvm"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "text"
+            }
+           },
+           {
+            "id": "custom.lineStyle",
+            "value": {
+             "fill": "dash",
+             "dash": [
+              8,
+              8
+             ]
+            }
+           },
+           {
+            "id": "custom.fillOpacity",
+            "value": 0
+           },
+           {
+            "id": "custom.lineWidth",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 47,
+       "type": "timeseries",
+       "title": "Disk temperature over time",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": true,
+         "expr": "proxmox_disk_temperature_celsius",
+         "legendFormat": "Disk"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "celsius",
+         "decimals": 0,
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": false,
+          "axisSoftMin": 20,
+          "axisSoftMax": 70
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Disk"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "green"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 48,
+       "type": "stat",
+       "title": "Running for",
+       "description": "The host and its virtual machines. A small number means a recent restart.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_host_uptime_seconds",
+         "legendFormat": "proxmox",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_vm_uptime_seconds",
+         "legendFormat": "{{vm}}",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "dtdurations",
+         "decimals": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "text",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "Stopped"
+            }
+           }
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "vertical",
+        "text": {
+         "titleSize": 14,
+         "valueSize": 22
+        }
+       }
+      }
+     ]
+    }
   home.json: |
     {
      "uid": "home",
@@ -1679,6 +2843,13 @@ data:
        "type": "link",
        "title": "Oracle overview",
        "url": "/d/oracle",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Proxmox overview",
+       "url": "/d/proxmox",
        "icon": "dashboard",
        "keepTime": true
       },
