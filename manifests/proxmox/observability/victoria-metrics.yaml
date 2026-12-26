@@ -68,6 +68,17 @@ data:
               instance: smart
               __param_module: smart
               __param_target: https://192.168.100.2:8006/api2/json/nodes/localhost/disks/smart?disk=/dev/sda
+      # Whether Argo CD could apply each application. The counter has no series before the first failure
+      - job_name: argocd
+        static_configs:
+          - targets: ["argocd-controller-metrics.argocd.svc:8082"]
+        metric_relabel_configs:
+          - action: keep
+            if:
+              - 'argocd_app_info'
+              - 'argocd_app_sync_total{phase=~"Error|Failed",dry_run="false"}'
+          - action: labeldrop
+            regex: autosync_enabled|dest_.+|dry_run|namespace|operation|project|repo
       # Memory, CPU and start time of every container
       - job_name: resource
         metrics_path: /metrics/resource
@@ -259,6 +270,23 @@ spec:
     - name: http
       port: 8428
       targetPort: http
+      protocol: TCP
+---
+# The Helm chart of Argo CD creates this Service only with a setting that is off. Its network
+# policy already lets every pod in the cluster read the figures
+apiVersion: v1
+kind: Service
+metadata:
+  name: argocd-controller-metrics
+  namespace: argocd
+spec:
+  selector:
+    app.kubernetes.io/instance: argo-cd
+    app.kubernetes.io/name: argocd-application-controller
+  ports:
+    - name: metrics
+      port: 8082
+      targetPort: metrics
       protocol: TCP
 ---
 apiVersion: cilium.io/v2
