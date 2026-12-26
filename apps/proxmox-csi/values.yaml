@@ -13,3 +13,13 @@ storageClass:
       - discard
     annotations:
       storageclass.kubernetes.io/is-default-class: "true"
+  # The disk stays when its claim is deleted
+  - name: proxmox-lvm-retain
+    storage: local-lvm
+    reclaimPolicy: Retain
+    volumeBindingMode: WaitForFirstConsumer
+    fstype: ext4
+    cache: none
+    ssd: true
+    mountOptions:
+      - discard
