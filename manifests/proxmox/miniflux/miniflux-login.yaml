@@ -91,7 +91,7 @@ spec:
   authorization:
     defaultAction: Deny
     rules:
-      - name: admins
+      - name: members
         action: Allow
         principal:
           jwt:
@@ -101,3 +101,4 @@ spec:
                 valueType: StringArray
                 values:
                   - /admins
+                  - /apps/reading
