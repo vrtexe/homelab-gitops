@@ -75,6 +75,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: filebrowser
+        group: home
+        url: https://files.home.vrtexe.com/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
