@@ -62,9 +62,11 @@ spec:
         # Both programs read their settings only at startup. Here and not in a ConfigMap, so that a change restarts the pod
         blocky-ui.yml: |
           servers:
-            blocky:
-              name: Blocky
+            oracle:
               url: http://127.0.0.2:4000
+            # Through the tunnel, see manifests/proxmox/frp/frpc-demo.yaml
+            home:
+              url: http://blocky-home.frp.svc:4000
         config.yml: |
           # Tailscale passes connections only to 127.0.0.1. On 127.0.0.2, only the page can reach the API
           ports:
@@ -250,6 +252,15 @@ spec:
       toPorts:
         - ports:
             - port: "6443"
+              protocol: TCP
+    # The Blocky at home, through the tunnel
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frps
+      toPorts:
+        - ports:
+            - port: "4000"
               protocol: TCP
     - toEntities:
         - world
