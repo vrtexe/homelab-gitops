@@ -1,0 +1,42 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: paperless
+spec:
+  forProvider:
+    clientId: paperless
+    name: Paperless
+    realmIdRef:
+      name: homelab
+    # The iPhone app Swift Paperless logs in through the same client and cannot keep a secret.
+    # PKCE and the fixed addresses below protect the login instead
+    accessType: PUBLIC
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Without this, the tokens on the phone would carry the realm-admin role
+    fullScopeAllowed: false
+    validRedirectUris:
+      - https://paperless.home.vrtexe.com/accounts/oidc/keycloak/login/callback/
+      - x-paperless://oidc-callback
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: paperless-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open Paperless too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: paperless
+  providerConfigRef:
+    name: default
