@@ -82,6 +82,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: pages
+        group: home
+        url: https://pages.home.vrtexe.com/.health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: paperless
         group: home
         url: https://paperless.home.vrtexe.com/accounts/login/
