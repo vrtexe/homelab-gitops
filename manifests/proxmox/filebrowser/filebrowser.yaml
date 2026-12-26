@@ -94,7 +94,11 @@ data:
         # Open to the internet, see share.yaml
         - name: Public
           path: /data/public
-          config: *shared
+          config:
+            <<: *shared
+            # Nobody gets in without a rule under "User management", "Access" in the settings. These rules are in the
+            # database: the group /admins may use this folder, other people may not publish anything
+            denyByDefault: true
     auth:
       methods:
         password:
@@ -103,7 +107,9 @@ data:
           enabled: true
           issuerUrl: https://auth.cloud.vrtexe.com/realms/homelab
           clientId: filebrowser
-          userGroups: [/admins]
+          userGroups:
+            - /admins
+            - /apps/files
           # An administrator can open every private folder
           adminGroup: /files-admins
           logoutRedirectUrl: https://auth.cloud.vrtexe.com/realms/homelab/protocol/openid-connect/logout?client_id=filebrowser&post_logout_redirect_uri=https%3A%2F%2Ffiles.home.vrtexe.com%2Flogin
