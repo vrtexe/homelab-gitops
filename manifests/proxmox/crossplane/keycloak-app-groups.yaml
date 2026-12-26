@@ -1,0 +1,76 @@
+# Groups for people who are not administrators: each one opens one or two apps, as a normal user.
+# Only the groups are in Git. Their members are managed on the Keycloak pages, so never add an object
+# of the kind Memberships for them: it would remove everybody who is not in its list.
+# Never call a group "admins": Argo CD, Forgejo, OpenBao and Proxmox see only the last part of the path.
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: apps
+spec:
+  forProvider:
+    name: apps
+    description: Opens nothing itself. Choose the groups below it.
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: apps-wiki
+spec:
+  forProvider:
+    name: wiki
+    description: "BookStack: read and write the wiki"
+    parentIdRef:
+      name: apps
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: apps-files
+spec:
+  forProvider:
+    name: files
+    description: "FileBrowser: an own private folder and the shared folders"
+    parentIdRef:
+      name: apps
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: apps-documents
+spec:
+  forProvider:
+    name: documents
+    description: "Paperless: own documents"
+    parentIdRef:
+      name: apps
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
+---
+apiVersion: group.keycloak.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: apps-reading
+spec:
+  forProvider:
+    name: reading
+    description: "Miniflux and Readeck: own feeds and articles"
+    parentIdRef:
+      name: apps
+    realmIdRef:
+      name: homelab
+  providerConfigRef:
+    name: default
