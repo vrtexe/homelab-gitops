@@ -69,7 +69,7 @@ data:
               - container_start_time_seconds
               - node_cpu_usage_seconds_total
               - node_memory_working_set_bytes
-      # Talos services, memory pressure, node disk, installed memory and processor cores
+      # Talos services, memory pressure, node disk, node network, installed memory and processor cores
       - job_name: cadvisor
         metrics_path: /metrics/cadvisor
         scheme: https
@@ -82,6 +82,8 @@ data:
               - 'container_memory_working_set_bytes{id=~"/podruntime/.+|/system/[^/]+"}'
               - '{__name__=~"container_pressure_memory_(waiting|stalled)_seconds_total",id="/"}'
               - '{__name__=~"container_fs_(usage|limit)_bytes",id="/",device=~"/dev/sd.+"}'
+              # The network card. The traffic of the pods passes it too, so their own interfaces would count twice
+              - '{__name__=~"container_network_(receive|transmit)_bytes_total",id="/",interface=~"(eth|en).+"}'
               - '{__name__=~"machine_(memory_bytes|cpu_cores)"}'
           - action: labeldrop
             regex: boot_id|machine_id|system_uuid
