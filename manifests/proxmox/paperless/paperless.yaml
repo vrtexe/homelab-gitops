@@ -81,12 +81,18 @@ data:
     app.conf.task_annotations = {"documents.tasks.consume_file": {"acks_late": True}}
 
 
+    GROUPS = {
+        "/admins",
+        "/apps/documents",
+    }
+
+
     # Paperless has no setting that limits the login to a group
     @receiver(pre_social_login)
-    def admins_only(sociallogin, **kwargs):
+    def members_only(sociallogin, **kwargs):
         claims = sociallogin.account.extra_data
         # The login of the phone app does not nest the claims
-        if "/admins" not in claims.get("id_token", claims).get("groups", []):
+        if GROUPS.isdisjoint(claims.get("id_token", claims).get("groups", [])):
             raise PermissionDenied
 ---
 apiVersion: apps/v1
@@ -188,7 +194,7 @@ spec:
             - name: PAPERLESS_EMAIL_TASK_CRON
               value: disable
 
-            # Login: only Keycloak, and only its group "admins", see homelab.py
+            # Login: only Keycloak, and only the groups in homelab.py
             - name: PYTHONPATH
               value: /config
             - name: PAPERLESS_APPS
