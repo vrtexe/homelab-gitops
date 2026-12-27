@@ -8,6 +8,7 @@
     { "name": "Paperless", "description": "Documents", "url": "https://paperless.home.vrtexe.com", "icon": "paperless.svg", "group": "Cloud", "check": "home_paperless" },
     { "name": "Forgejo", "description": "Git", "url": "https://git.home.vrtexe.com", "icon": "forgejo.svg", "group": "Operate", "favourite": true, "check": "home_forgejo" },
     { "name": "Miniflux", "description": "News feeds", "url": "https://miniflux.home.vrtexe.com", "icon": "miniflux.svg", "group": "Daily", "check": "home_miniflux" },
+    { "name": "ReactFlux", "description": "News as cards", "url": "https://reader.home.vrtexe.com", "icon": "reactflux.svg", "group": "Daily", "check": "home_reactflux" },
     { "name": "ntfy", "description": "Alerts", "url": "https://ntfy.home.vrtexe.com", "icon": "ntfy.svg", "group": "Operate", "favourite": true, "check": "home_ntfy" },
     { "name": "Readeck", "description": "Read later", "url": "https://readeck.home.vrtexe.com", "icon": "readeck.svg", "group": "Daily", "check": "home_readeck" },
     { "name": "Receipts", "description": "Who bought what", "url": "https://receipts.home.vrtexe.com", "icon": "receipt-wrangler.svg", "group": "Daily", "check": "home_receipt-wrangler" },

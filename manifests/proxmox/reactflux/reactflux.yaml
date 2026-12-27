@@ -1,0 +1,209 @@
+# A nicer page for Miniflux: cards with pictures. It holds no data and needs no login of its own: the browser asks
+# Miniflux directly, and Miniflux checks the API key, which stays in the browser
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reactflux
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# After a change, Reloader restarts ReactFlux
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reactflux
+  namespace: reactflux
+data:
+  Caddyfile: |
+    {
+      admin off
+      persist_config off
+      auto_https off
+    }
+    :2000 {
+      root /srv
+      header {
+        # The browser keeps the API key, so scripts come only from here and may talk only to Miniflux
+        Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: data: blob:; media-src https: blob:; frame-src https:; connect-src 'self' https://miniflux.home.vrtexe.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        X-Content-Type-Options nosniff
+        -Server
+      }
+      # Without its service worker, the app shows a change of this file or a new version at the next start
+      respond /sw.js 404
+      # The addresses of the app have no dot in them, its files do
+      @page path_regexp ^[^.]*$
+      @own path_regexp ^[^.]*$|^/(preset\.js|soft-glass\.css)$
+      handle @own {
+        root /etc/caddy
+        header Cache-Control no-cache
+        rewrite @page /page.html
+        templates {
+          root /
+        }
+        file_server
+      }
+      file_server
+    }
+  # The page of ReactFlux with two more lines. When an update changes the page, at worst these two are missing
+  page.html: |
+    {{readFile "/srv/index.html" | replace "</head>" `<script src="/preset.js"></script><link rel="stylesheet" href="/soft-glass.css"></head>`}}
+  # Runs before the app. The first start shows cards in violet, newest first as in Miniflux, and the login asks only for the API key
+  preset.js: |
+    localStorage.settings ??= '{"articleListLayout":"card","themeColor":"Violet","orderBy":"published_at"}'
+    if (!JSON.parse(localStorage.auth ?? '{}').token)
+      history.replaceState(null, '', '/login?server=https://miniflux.home.vrtexe.com')
+  # The look of the start page. An update of ReactFlux can at worst ignore some of these lines
+  soft-glass.css: |
+    html body {
+      --gray-1: 236,238,244; --gray-2: 223,226,234; --gray-3: 205,209,221; --gray-4: 188,192,204; --gray-5: 140,143,161;
+      --gray-6: 86,89,112; --gray-7: 76,79,105; --gray-8: 68,71,97; --gray-9: 62,65,88; --gray-10: 59,62,84;
+      --color-bg-1: #fbfcfe; --color-bg-2: #fbfcfe; --color-bg-3: #fbfcfe; --color-bg-4: #fbfcfe; --color-bg-5: #fbfcfe;
+      --border-radius-small: 12px; --border-radius-medium: 18px;
+      --glass: #fbfcfea3; --edge: #ffffff80;
+    }
+    html body[arco-theme=dark] {
+      --gray-1: 50,54,73; --gray-2: 41,44,60; --gray-3: 81,87,109; --gray-4: 98,104,128; --gray-5: 131,139,167;
+      --gray-6: 165,173,206; --gray-7: 181,191,226; --gray-8: 188,197,230; --gray-9: 206,214,247; --gray-10: 214,222,248;
+      --color-bg-1: #323649; --color-bg-2: #414559; --color-bg-3: #414559; --color-bg-4: #414559; --color-bg-5: #414559;
+      --color-text-1: #d6def8; --color-text-2: #d6def8; --color-text-3: #bcc5e6; --color-border: #51576d; --color-menu-light-bg: #292c3c;
+      --glass: #414559a3; --edge: #ffffff1c;
+    }
+    /* The violet of the app is too dark on dark ground. The app sets its colours in the page, so only !important wins */
+    html body[arco-theme=dark][color-name=Violet] {
+      --primary-5: 215,183,236 !important; --primary-6: 202,158,230 !important; --primary-7: 186,140,216 !important;
+    }
+    html body[arco-theme=dark][color-name=Violet] :is(.arco-btn-primary, .arco-picker-cell-selected .arco-picker-date-value) { color: #292c3c }
+    .app {
+      background: radial-gradient(60vmax 50vmax at 10% 10%, #a56fe059, #0000), radial-gradient(60vmax 50vmax at 90% 20%, #5f83e859, #0000),
+        radial-gradient(60vmax 50vmax at 60% 90%, #d98a7259, #0000), rgb(var(--gray-2));
+    }
+    html .grid-card-wrapper { border-color: var(--edge); background: var(--glass) }
+    /* Every picture fills its card. The app does this only for pictures in a wide format */
+    html .grid-card-cover { object-fit: cover }
+    /* On a phone, an article without a picture gets a small card */
+    @media (max-width: 768px) { html .grid-card-media-fallback { aspect-ratio: auto } }
+    /* The app shows this text only in Chinese */
+    .login-form .arco-form-message { display: none }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reactflux
+  namespace: reactflux
+  annotations:
+    configmap.reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reactflux
+  template:
+    metadata:
+      labels:
+        app: reactflux
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reactflux
+          image: docker.io/electh/reactflux:2026.12.19@sha256:e1df87d16b5dfc754b5fba12ecfea94846a741779122b8967553558199218802
+          ports:
+            - name: http
+              containerPort: 2000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 20Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/caddy
+              readOnly: true
+            # Caddy writes nothing there, but logs errors at the start when it cannot
+            - name: tmp
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: reactflux
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reactflux
+  namespace: reactflux
+spec:
+  selector:
+    app: reactflux
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: reactflux
+  namespace: reactflux
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - reader.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: reactflux
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: reactflux
+  namespace: reactflux
+spec:
+  endpointSelector:
+    matchLabels:
+      app: reactflux
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "2000"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "2000"
+              protocol: TCP
+  # An empty rule: no outgoing connections, not even DNS
+  egress:
+    - {}
