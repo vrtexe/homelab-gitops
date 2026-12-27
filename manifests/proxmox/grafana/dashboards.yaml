@@ -2834,6 +2834,13 @@ data:
      "links": [
       {
        "type": "link",
+       "title": "At a glance",
+       "url": "/d/glance",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
        "title": "All machines",
        "url": "/d/machines",
        "icon": "dashboard",
@@ -2857,6 +2864,13 @@ data:
        "type": "link",
        "title": "One application",
        "url": "/d/application",
+       "icon": "dashboard",
+       "keepTime": true
+      },
+      {
+       "type": "link",
+       "title": "Apps and storage",
+       "url": "/d/apps",
        "icon": "dashboard",
        "keepTime": true
       }
@@ -5218,6 +5232,805 @@ data:
          }
         }
        ]
+      }
+     ]
+    }
+  glance.json: |
+    {
+     "uid": "glance",
+     "title": "At a glance",
+     "description": "Is everything fine, and if not, where do I look?",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "1m",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "All machines",
+       "url": "/d/machines",
+       "icon": "dashboard"
+      },
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "stat",
+       "title": "Checks",
+       "description": "The newest result of every Gatus check. A single failure counts here at once; Gatus sends an alert only after the third. Without a result from Gatus in two hours this turns red. Select it to open Gatus.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 5
+       },
+       "timeFrom": "2h",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"gatus\"} (\"; success=\" or \"and success=\") | extract_regexp \"key=(?P<area>[a-z]+)_(?P<check>[a-z0-9-]+)(;| and) success=(?P<ok>true|false)\" from _msg | filter ok:* | stats by (area, check) row_max(_time, ok) newest, max(_time) if (ok:=true) good | unpack_json from newest fields (ok) | stats count() total, count() if (ok:=false) bad | math bad - 1 + min(total, 1) as Checks | fields Checks",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "unit": "suffix: failing",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "All good",
+             "color": "green",
+             "index": 0
+            },
+            "-1": {
+             "text": "No result",
+             "color": "red",
+             "index": 1
+            }
+           }
+          }
+         ],
+         "links": [
+          {
+           "title": "Open Gatus",
+           "url": "https://status.home.vrtexe.com",
+           "targetBlank": true
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 2,
+       "type": "stat",
+       "title": "Checks by area",
+       "description": "Home: the apps at home. Oracle: the public pages and the VPN server. Servers: memory, disks, metrics and logs of all machines. Backups: the hourly look at the files.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 16,
+        "h": 5
+       },
+       "timeFrom": "2h",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"gatus\"} (\"; success=\" or \"and success=\") | extract_regexp \"key=(?P<area>[a-z]+)_(?P<check>[a-z0-9-]+)(;| and) success=(?P<ok>true|false)\" from _msg | filter ok:* | stats by (area, check) row_max(_time, ok) newest, max(_time) if (ok:=true) good | unpack_json from newest fields (ok) | stats count() if (area:=home) home_all, count() if (area:=home ok:=false) home_bad, count() if (area:=cloud) cloud_all, count() if (area:=cloud ok:=false) cloud_bad, count() if (area:=nodes) nodes_all, count() if (area:=nodes ok:=false) nodes_bad, count() if (area:=backups) backups_all, count() if (area:=backups ok:=false) backups_bad | math home_bad - 1 + min(home_all, 1) as Home, cloud_bad - 1 + min(cloud_all, 1) as Oracle, nodes_bad - 1 + min(nodes_all, 1) as Servers, backups_bad - 1 + min(backups_all, 1) as Backups | fields Home, Oracle, Servers, Backups",
+         "queryType": "stats",
+         "legendFormat": "{{__name__}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "unit": "suffix: failing",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "Good",
+             "color": "green",
+             "index": 0
+            },
+            "-1": {
+             "text": "No result",
+             "color": "red",
+             "index": 1
+            }
+           }
+          }
+         ]
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Backups"
+          },
+          "properties": [
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Open Backups",
+              "url": "/d/logs-backups"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Oracle"
+          },
+          "properties": [
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Open Public side",
+              "url": "/d/public"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Servers"
+          },
+          "properties": [
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Open All machines",
+              "url": "/d/machines"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Home"
+          },
+          "properties": [
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Open Gatus",
+              "url": "https://status.home.vrtexe.com",
+              "targetBlank": true
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+         "titleSize": 14
+        }
+       }
+      },
+      {
+       "id": 3,
+       "type": "table",
+       "title": "Failing now",
+       "description": "Last good: how long ago the check was good for the last time, at most two hours.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 7
+       },
+       "timeFrom": "2h",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"gatus\"} (\"; success=\" or \"and success=\") | extract_regexp \"key=(?P<area>[a-z]+)_(?P<check>[a-z0-9-]+)(;| and) success=(?P<ok>true|false)\" from _msg | filter ok:* | stats by (area, check) row_max(_time, ok) newest, max(_time) if (ok:=true) good | unpack_json from newest fields (ok) | filter ok:=false | math now() / 1000000000 - good / 1000000000 as \"Last good\" | stats by (check, area) max(\"Last good\") \"Last good\"",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No failing check",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Check"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 140
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Last good"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "s"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "check",
+           "area"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "check": 0,
+           "area": 1,
+           "Last good": 2
+          },
+          "renameByName": {
+           "check": "Check",
+           "area": "Area"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "type": "bargauge",
+       "title": "The fullest of each kind",
+       "description": "Red from the same limits as the alerts: memory of a server 85%, server disk 75%, volume 85%, disk pool of Proxmox 70%.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "topk(1, node_memory_working_set_bytes / on(node) machine_memory_bytes)",
+         "legendFormat": "Memory: {{node}}",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "topk(1, container_fs_usage_bytes / container_fs_limit_bytes)",
+         "legendFormat": "Server disk: {{node}}",
+         "instant": true
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "topk(1, 1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)",
+         "legendFormat": "Volume: {{persistentvolumeclaim}}",
+         "instant": true
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_storage_used_bytes{storage=\"local-lvm\"} / proxmox_storage_bytes",
+         "legendFormat": "Disk pool of Proxmox",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "decimals": 0,
+         "min": 0,
+         "max": 1,
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 0.85
+           }
+          ]
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "B"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "green",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 0.75
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byFrameRefID",
+           "options": "D"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "green",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 0.7
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 34,
+        "text": {
+         "titleSize": 14,
+         "valueSize": 14
+        }
+       }
+      },
+      {
+       "id": 5,
+       "type": "stat",
+       "title": "Backups",
+       "description": "How old the oldest good run of all backups is, and the newest complete copy in Google Drive. Red after 30 hours. Select it for the details.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 5
+       },
+       "timeFrom": "7d",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "(kubernetes.container_name:in(dump,encrypt,upload,copy,\"bao-snapshot\") or cluster:=oracle kubernetes.container_name:=postgres (\"barman-cloud-backup\" or \"Backup completed\")) | uniq by (_time, kubernetes.pod_namespace, kubernetes.pod_name, _msg) | extract_regexp \"^(?P<hour>.{13})\" from _time | format \"<kubernetes.pod_namespace>\" as backup | format \"<kubernetes.pod_name>\" as run | format if (backup:=monitoring) \"Google Drive copy\" as backup | format if (backup:=postgres) \"<hour>\" as run | format if (backup:=postgres or _msg:~\"^copied keycloak,\") \"keycloak\" as backup | format if (backup:=keycloak run:~\"^backup\") \"size of <run>\" as run | format if (_msg:~\"^upload: |^paperless backup ok|^no errors were found|^Backup completed|^all copies are good|db.(sql.gz|sqlite|sqlite3.gz|dump)(.age)?: Copied\") \"1\" as good | format if (backup:in(forgejo, changedetection) _msg:~\"files.tar.gz(.age)?: Copied\") \"1\" as good | filter good:=1 | stats by (backup) max(_time) at | stats min(at) oldest, max(at) if (backup:=\"Google Drive copy\") copy | math (now() - oldest) / 1000000000 as \"Oldest backup\", (now() - copy) / 1000000000 as \"Copy in Google Drive\" | fields \"Oldest backup\", \"Copy in Google Drive\"",
+         "queryType": "stats",
+         "legendFormat": "{{__name__}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None in 7 days",
+         "unit": "s",
+         "decimals": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 108000
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "special",
+           "options": {
+            "match": "null+nan",
+            "result": {
+             "text": "None in 7 days",
+             "color": "red",
+             "index": 0
+            }
+           }
+          }
+         ],
+         "links": [
+          {
+           "title": "Open Backups",
+           "url": "/d/logs-backups"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+         "titleSize": 14
+        }
+       }
+      },
+      {
+       "id": 6,
+       "type": "stat",
+       "title": "Public side, last 24 hours",
+       "description": "Requests of visitors to the public server, without your own programs. Blocked: refused because the address is on the blocklist of CrowdSec. Select it for the details.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 5
+       },
+       "timeFrom": "24h",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "({kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* !user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\") or ({kubernetes.container_name=\"keycloak\"} cluster:=oracle \"type=\\\"LOGIN_ERROR\\\"\") | stats count() if (response_code:>=0) Requests, count() if (response_code_details:=ext_authz_denied) Blocked, count() if (\"LOGIN_ERROR\") \"Failed logins\"",
+         "queryType": "stats",
+         "legendFormat": "{{__name__}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "unit": "none",
+         "links": [
+          {
+           "title": "Open Public side",
+           "url": "/d/public"
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+         "titleSize": 14
+        }
+       }
+      },
+      {
+       "id": 7,
+       "type": "timeseries",
+       "title": "Failed checks over time",
+       "description": "Each bar counts failed results. Gatus itself forgets them when its settings change; here they stay for 30 days.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 7
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"gatus\"} (\"; success=\" or \"and success=\") | extract_regexp \"key=(?P<area>[a-z]+)_(?P<check>[a-z0-9-]+)(;| and) success=(?P<ok>true|false)\" from _msg | filter ok:* | filter ok:=false | stats by (area, check) count_uniq(_time) Failures",
+         "queryType": "statsRange",
+         "legendFormat": "{{area}} / {{check}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "unit": "short",
+         "decimals": 0,
+         "noValue": "No check failed in this time",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 96
+      },
+      {
+       "id": 8,
+       "type": "text",
+       "title": "Where to look",
+       "description": "All dashboards and the question that each one answers.",
+       "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 14
+       },
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "mode": "markdown",
+        "content": "**Machines**\n- [All machines](/d/machines): how full are they?\n- [Home overview](/d/home): what uses the most?\n- [Oracle overview](/d/oracle): the same, with network\n- [Proxmox overview](/d/proxmox): is the disk healthy?\n\n**Apps**\n- [Apps and storage](/d/apps): is there enough space?\n- [One application](/d/application): what does it use?\n\n**Logs**\n- [Public side](/d/public): who visits, what is refused?\n- [Backups](/d/logs-backups): when did they run?\n- [Errors](/d/logs-errors): what is new?\n- [Home gateway](/d/logs-gateway): who uses what?\n- [Changes](/d/logs-changes): what did Argo CD do?\n- [Logs](/d/logs): search everything"
+       }
       }
      ]
     }
