@@ -103,14 +103,6 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
-      - name: papra
-        group: home
-        url: https://papra.home.vrtexe.com/api/health
-        interval: 2m
-        conditions:
-          - "[STATUS] == 200"
-          - "[BODY].isEverythingOk == true"
-        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
@@ -232,15 +224,6 @@ data:
         group: home
         # Miniflux answers 302 to every address below /oauth2. Only the gateway refuses this one
         url: https://miniflux.home.vrtexe.com/oauth2/gateway
-        interval: 2m
-        client: *no-redirect
-        conditions:
-          - "[STATUS] == 401"
-        alerts: *login-alert
-      - name: login-papra
-        group: home
-        # Papra itself answers 302 here. Only the gateway refuses it
-        url: https://papra.home.vrtexe.com/api/auth/oauth2/callback/gateway
         interval: 2m
         client: *no-redirect
         conditions:
@@ -594,7 +577,7 @@ data:
         alerts:
           - type: ntfy
             description: "The rotation of the Headscale key for Headplane did not succeed for 13 hours. The log of the last job headplane-key names the step. Headplane keeps working until its key expires."
-      # Not with the other backups below: these go straight to Google Drive, where backup-check does not look
+      # Not with the other backups below: this one goes straight to Google Drive, where backup-check does not look
       - name: paperless
         group: backups
         url: *logs
@@ -608,19 +591,6 @@ data:
         alerts:
           - type: ntfy
             description: "No good backup of Paperless for 26 hours. The log of the last job paperless-backup names the step."
-      - name: papra
-        group: backups
-        url: *logs
-        method: POST
-        headers: *form
-        interval: 10m
-        body: >-
-          query=_time:26h !cluster:=oracle kubernetes.pod_namespace:=papra kubernetes.container_name:=upload "papra backup ok"
-          | stats count() runs | filter runs:=0
-        conditions: *empty
-        alerts:
-          - type: ntfy
-            description: "No good backup of Papra for 26 hours. The log of the last job papra-backup names the step."
 
     # Results come from the backup-check CronJob every hour. The heartbeat is longer than an
     # hour, so a restart of Gatus, which forgets all results, raises no false alarm.
