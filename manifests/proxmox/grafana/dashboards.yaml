@@ -4375,3 +4375,849 @@ data:
       }
      ]
     }
+  apps.json: |
+    {
+     "uid": "apps",
+     "title": "Apps and storage",
+     "description": "What does each app use, and when does the space run out?",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "5m",
+     "time": {
+      "from": "now-7d",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "At a glance",
+       "url": "/d/glance",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "One application",
+       "url": "/d/application",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "Proxmox overview",
+       "url": "/d/proxmox",
+       "icon": "dashboard"
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "table",
+       "title": "Apps",
+       "description": "One row for each namespace. Highest, CPU and restarts are for the selected time. CPU is the average number of processor cores. Memory limits are not collected yet. Select an app to open it.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 15
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (where, namespace) (label_map(label_copy(container_memory_working_set_bytes{pod!=\"\"}, \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\"))",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max_over_time(sum by (where, namespace) (label_map(label_copy(container_memory_working_set_bytes{pod!=\"\"}, \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\"))[$__range:10m])",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "avg_over_time(sum by (where, namespace) (label_map(label_copy(rate(container_cpu_usage_seconds_total{pod!=\"\"}[10m]), \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\"))[$__range:10m])",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (where, namespace) (label_map(label_copy(changes_prometheus(container_start_time_seconds[$__range]), \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\"))",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "App"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 120
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Memory"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 100
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Highest"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 78
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Restarts"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 72
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "App"
+          },
+          "properties": [
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Open this app",
+              "url": "/d/application?var-cluster=${__data.fields.Where}&var-namespace=${__data.fields.App}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Memory"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Highest"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "CPU"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "none"
+           },
+           {
+            "id": "decimals",
+            "value": 3
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Restarts"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "none"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Memory",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "merge",
+         "options": {}
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "indexByName": {
+           "namespace": 0,
+           "Value #A": 1,
+           "where": 2,
+           "Value #C": 3,
+           "Value #B": 4,
+           "Value #D": 5
+          },
+          "renameByName": {
+           "namespace": "App",
+           "where": "Where",
+           "Value #A": "Memory",
+           "Value #B": "Highest",
+           "Value #C": "CPU",
+           "Value #D": "Restarts"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 2,
+       "type": "timeseries",
+       "title": "Memory of the eight biggest apps",
+       "description": "A line that only rises can be a memory leak.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 10
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "expr": "topk_avg(8, sum by (where, namespace) (label_map(label_copy(container_memory_working_set_bytes{pod!=\"\"}, \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\")))",
+         "legendFormat": "{{namespace}} ({{where}})"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "unit": "bytes",
+         "noValue": "No data",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 0,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       }
+      },
+      {
+       "id": 3,
+       "type": "timeseries",
+       "title": "CPU of the eight busiest apps",
+       "description": "Processor cores in use.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 10
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "expr": "topk_avg(8, sum by (where, namespace) (label_map(label_copy(rate(container_cpu_usage_seconds_total{pod!=\"\"}[$__rate_interval]), \"cluster\", \"where\"), \"where\", \"\", \"Home\", \"oracle\", \"Oracle\")))",
+         "legendFormat": "{{namespace}} ({{where}})"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "unit": "none",
+         "noValue": "No data",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 0,
+          "showPoints": "never"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       }
+      },
+      {
+       "id": 4,
+       "type": "stat",
+       "title": "Disk pool of Proxmox",
+       "description": "The pool local-lvm holds the disks of both home servers and all volumes. Promised: what they may fill together. Left: what is not promised yet. It turns yellow below zero. That is allowed, but then the pool can fill up while each volume still has space, and all writes stop. The server disks are rounded up to 10 GiB, because a server keeps about 2 GiB of its disk for itself.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_storage_bytes{storage=\"local-lvm\"}",
+         "legendFormat": "Size",
+         "instant": true
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "proxmox_storage_used_bytes{storage=\"local-lvm\"}",
+         "legendFormat": "In use",
+         "instant": true
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "(sum(ceil(kubelet_volume_stats_capacity_bytes / 1Gi) * 1Gi) + sum(ceil(container_fs_limit_bytes{cluster=\"\"} / 10Gi) * 10Gi))",
+         "legendFormat": "Promised",
+         "instant": true
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum(proxmox_storage_bytes{storage=\"local-lvm\"}) - (sum(ceil(kubelet_volume_stats_capacity_bytes / 1Gi) * 1Gi) + sum(ceil(container_fs_limit_bytes{cluster=\"\"} / 10Gi) * 10Gi))",
+         "legendFormat": "Left",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "text"
+         },
+         "unit": "bytes",
+         "decimals": 0
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Left"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "thresholds"
+            }
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "yellow",
+               "value": null
+              },
+              {
+               "color": "text",
+               "value": 0
+              }
+             ]
+            }
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+         "titleSize": 14
+        }
+       }
+      },
+      {
+       "id": 5,
+       "type": "table",
+       "title": "Volumes",
+       "description": "Growth is the trend of the last seven days. \"Full on\" is the date when the volume is full if this goes on. \"No date\" means that the volume has less than three days of figures, does not grow, or lasts more than two years. victoria-logs has no date either, because it deletes its oldest logs at 4 GiB. The volumes at Oracle are folders on the server disk and have no figures.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 13
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "sum by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes - kubelet_volume_stats_available_bytes)",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max by (namespace, persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "D",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max by (namespace, persistentvolumeclaim) (-deriv(kubelet_volume_stats_available_bytes[7d]) * 86400)",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "E",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max by (namespace, persistentvolumeclaim) (((time() + (kubelet_volume_stats_available_bytes{persistentvolumeclaim!=\"victoria-logs\"} / (-deriv(kubelet_volume_stats_available_bytes{persistentvolumeclaim!=\"victoria-logs\"}[7d]) > 0) < 730 * 86400)) * 1000) and (time() - tfirst_over_time(kubelet_volume_stats_available_bytes{persistentvolumeclaim!=\"victoria-logs\"}[7d]) > 3 * 86400))",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Volume"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 130
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Used"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 75
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Full on"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 80
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Growth per day"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 75
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "In use"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 75
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Size"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 75
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "App"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 110
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Used"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "percentunit"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "text",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 0.85
+              }
+             ]
+            }
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "In use"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Size"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Growth per day"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Full on"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "time:D MMM YYYY"
+           },
+           {
+            "id": "noValue",
+            "value": "No date"
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Used",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "merge",
+         "options": {}
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          },
+          "indexByName": {
+           "persistentvolumeclaim": 0,
+           "Value #C": 1,
+           "Value #E": 2,
+           "Value #D": 3,
+           "Value #B": 4,
+           "Value #A": 5,
+           "namespace": 6
+          },
+          "renameByName": {
+           "persistentvolumeclaim": "Volume",
+           "namespace": "App",
+           "Value #A": "Size",
+           "Value #B": "In use",
+           "Value #C": "Used",
+           "Value #D": "Growth per day",
+           "Value #E": "Full on"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
