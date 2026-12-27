@@ -1,5 +1,9 @@
 container_runtime: containerd
 
+image:
+  # The newest stable chart still has v1.8.2. Remove this line with the next chart version
+  tag: v1.8.3
+
 # Without this the chart renders a new random Secret on every Argo CD refresh.
 secrets:
   externalSecret:
@@ -103,9 +107,10 @@ config:
     simulation: true
 
   agent_config.yaml.local: |
-    # Commit of crowdsecurity/hub, branch v1.8.2. Set a new one together with the chart version.
+    # Commit of crowdsecurity/hub, branch master, which belongs to the newest version of CrowdSec.
+    # Set a new one together with the version above.
     cscli:
-      hub_branch: 0943e6ea83cf52032bdd41b79f4bdb70ca72368c
+      hub_branch: 77ee937e97baac5346a30e426a371cf8d3792e3a
 
 agent:
   enabled: true
