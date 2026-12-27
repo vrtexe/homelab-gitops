@@ -143,6 +143,7 @@ data:
       copy headscale newest headscale db.sqlite.age
       copy keycloak postgres cnpg/pg-shared-2
       copy readeck newest readeck db.sqlite3.gz.age
+      copy changedetection newest changedetection files.tar.gz.age
       copy vaultwarden newest vaultwarden db.sqlite3.gz.age
       copy miniflux newest miniflux db.dump.age
 

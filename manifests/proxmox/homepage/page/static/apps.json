@@ -33,6 +33,7 @@
     "backups_paperless": "Paperless",
     "backups_forgejo": "Forgejo",
     "backups_readeck": "Readeck",
+    "backups_changedetection": "Changes",
     "backups_openbao": "OpenBao",
     "backups_bookstack": "BookStack",
     "backups_headscale": "Headscale",
