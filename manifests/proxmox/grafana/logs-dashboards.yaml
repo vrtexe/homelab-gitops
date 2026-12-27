@@ -1302,7 +1302,7 @@ data:
     {
      "uid": "logs-backups",
      "title": "Backups",
-     "description": "Did the backups run, and what did they write?",
+     "description": "When was the last good run of each backup, how long did it take, and how big was it?",
      "tags": [
       "logs"
      ],
@@ -1311,7 +1311,7 @@ data:
      "graphTooltip": 1,
      "refresh": "",
      "time": {
-      "from": "now-24h",
+      "from": "now-7d",
       "to": "now"
      },
      "timepicker": {
@@ -1327,12 +1327,36 @@ data:
      "annotations": {
       "list": []
      },
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "At a glance",
+       "url": "/d/glance",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      }
+     ],
      "panels": [
       {
-       "id": 15,
-       "type": "table",
-       "title": "Results of the hourly check",
-       "description": "The check looks for a recent file of every backup.",
+       "id": 1,
+       "type": "stat",
+       "title": "Files in the bucket",
+       "description": "The hourly look into the storage at Oracle: is there a complete and new file of every backup? This is the real proof. The figures below come from the logs of the jobs. Paperless is missing here, because it goes straight to Google Drive.",
        "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -1340,9 +1364,11 @@ data:
        "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 10,
-        "h": 10
+        "w": 8,
+        "h": 5
        },
+       "timeFrom": "2h",
+       "hideTimeOverride": true,
        "targets": [
         {
          "refId": "A",
@@ -1351,40 +1377,426 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name=\"check\"} \"success=\" | extract \"<backup>: success=<ok>\" from _msg | stats by (backup) count() if (ok:=\"true\") Good, count() if (!ok:=\"true\") Bad | sort by (backup)",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"check\"} \"success=\" | extract \"<name>: success=<ok>\" from _msg | extract_regexp \"^(?P<ok>true|false)\" from ok | stats by (name) row_max(_time, ok) newest | unpack_json from newest fields (ok) | stats count() total, count() if (ok:=false) bad | math bad - 1 + min(total, 1) as Files | fields Files",
          "queryType": "stats"
         }
        ],
        "fieldConfig": {
         "defaults": {
-         "noValue": "None",
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "unit": "suffix: missing or too old",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "value",
+           "options": {
+            "0": {
+             "text": "All there",
+             "color": "green",
+             "index": 0
+            },
+            "-1": {
+             "text": "Not checked",
+             "color": "red",
+             "index": 1
+            }
+           }
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 2,
+       "type": "stat",
+       "title": "Oldest good run",
+       "description": "The backup whose last good run is the longest ago. Red after 30 hours.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 5
+       },
+       "timeFrom": "7d",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "(kubernetes.container_name:in(dump,encrypt,upload,copy,\"bao-snapshot\") or cluster:=oracle kubernetes.container_name:=postgres (\"barman-cloud-backup\" or \"Backup completed\")) | uniq by (_time, kubernetes.pod_namespace, kubernetes.pod_name, _msg) | extract_regexp \"^(?P<hour>.{13})\" from _time | format \"<kubernetes.pod_namespace>\" as backup | format \"<kubernetes.pod_name>\" as run | format if (backup:=monitoring) \"Google Drive copy\" as backup | format if (backup:=postgres) \"<hour>\" as run | format if (backup:=postgres or _msg:~\"^copied keycloak,\") \"keycloak\" as backup | format if (backup:=keycloak run:~\"^backup\") \"size of <run>\" as run | format if (_msg:~\"^upload: |^paperless backup ok|^no errors were found|^Backup completed|^all copies are good|db.(sql.gz|sqlite|sqlite3.gz|dump)(.age)?: Copied\") \"1\" as good | format if (backup:in(forgejo, changedetection) _msg:~\"files.tar.gz(.age)?: Copied\") \"1\" as good | filter good:=1 | stats by (backup) max(_time) at | stats min(at) at | math (now() - at) / 1000000000 as Age | fields Age",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None in 7 days",
+         "unit": "s",
+         "decimals": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 108000
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "special",
+           "options": {
+            "match": "null+nan",
+            "result": {
+             "text": "None in 7 days",
+             "color": "red",
+             "index": 0
+            }
+           }
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 3,
+       "type": "stat",
+       "title": "Copy in Google Drive",
+       "description": "Age of the newest complete copy. Red after 30 hours.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 5
+       },
+       "timeFrom": "7d",
+       "hideTimeOverride": true,
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.pod_namespace=\"monitoring\",kubernetes.container_name=\"copy\"} \"all copies are good\" | stats max(_time) at | math (now() - at) / 1000000000 as Age | fields Age",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None in 7 days",
+         "unit": "s",
+         "decimals": 1,
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 108000
+           }
+          ]
+         },
+         "mappings": [
+          {
+           "type": "special",
+           "options": {
+            "match": "null+nan",
+            "result": {
+             "text": "None in 7 days",
+             "color": "red",
+             "index": 0
+            }
+           }
+          }
+         ]
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 4,
+       "type": "table",
+       "title": "Every backup",
+       "description": "Always the last seven days. Took: from the first to the last line in the log of the job. Size: what was stored, encrypted; for filebrowser and paperless the size of all files before packing. A good run is one that wrote its last file. A run that is still going counts as failed until it ends. New backups appear by themselves.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 13
+       },
+       "timeFrom": "7d",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "(kubernetes.container_name:in(dump,encrypt,upload,copy,\"bao-snapshot\") or cluster:=oracle kubernetes.container_name:=postgres (\"barman-cloud-backup\" or \"Backup completed\")) | uniq by (_time, kubernetes.pod_namespace, kubernetes.pod_name, _msg) | extract_regexp \"^(?P<hour>.{13})\" from _time | format \"<kubernetes.pod_namespace>\" as backup | format \"<kubernetes.pod_name>\" as run | format if (backup:=monitoring) \"Google Drive copy\" as backup | format if (backup:=postgres) \"<hour>\" as run | format if (backup:=postgres or _msg:~\"^copied keycloak,\") \"keycloak\" as backup | format if (backup:=keycloak run:~\"^backup\") \"size of <run>\" as run | format if (_msg:~\"^upload: |^paperless backup ok|^no errors were found|^Backup completed|^all copies are good|db.(sql.gz|sqlite|sqlite3.gz|dump)(.age)?: Copied\") \"1\" as good | format if (backup:in(forgejo, changedetection) _msg:~\"files.tar.gz(.age)?: Copied\") \"1\" as good | extract_regexp \"^Transferred:[^0-9]+(?P<n1>[0-9.]+) (?P<u1>[KMG]?i?B) /.*, 100%|^processed .* files, (?P<n2>[0-9.]+) (?P<u2>[KMG]?i?B) in|[(](?P<n3>[0-9]+) bytes in|^copied [a-z]+, (?P<n4>[0-9]+) bytes\" from _msg | format \"<n1><u1><n2><u2><n3><n4>\" as size | format if (backup:=\"Google Drive copy\") \"\" as size | math size as bytes | stats by (backup, run) min(_time) first, max(_time) last, sum(bytes) bytes, count() if (good:=1) good | math round((last - first) / 1000000000, 0.1) as took, last / 1000000 as at | stats by (backup) row_max(at, at, took) if (good:>0) a, row_max(at, bytes) if (bytes:>0) b, count() if (good:>0) Good, count() if (good:=0 run:~\"^[^ ]+-[0-9]{8}-|^[0-9]{4}-\") Failed | unpack_json from a fields (at, took) | unpack_json from b fields (bytes) | math now() / 1000000000 - at / 1000 as Age, took as Took, bytes as Size | fields backup, Age, Took, Size, Good, Failed",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No run in seven days",
          "custom": {
           "align": "left",
-          "wrapText": true
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
          }
         },
         "overrides": [
          {
           "matcher": {
            "id": "byName",
-           "options": "Bad"
+           "options": "Backup"
           },
           "properties": [
            {
-            "id": "custom.width",
-            "value": 95
+            "id": "custom.minWidth",
+            "value": 120
            }
           ]
          },
          {
           "matcher": {
            "id": "byName",
-           "options": "Good"
+           "options": "Last good run"
           },
           "properties": [
            {
-            "id": "custom.width",
-            "value": 95
+            "id": "custom.minWidth",
+            "value": 72
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Size"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 75
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Last good run"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "s"
+           },
+           {
+            "id": "decimals",
+            "value": 1
+           },
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "green",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 108000
+              }
+             ]
+            }
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "special",
+              "options": {
+               "match": "null+nan",
+               "result": {
+                "text": "None in 7 days",
+                "color": "red",
+                "index": 0
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Took"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "s"
+           },
+           {
+            "id": "decimals",
+            "value": 0
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Size"
+          },
+          "properties": [
+           {
+            "id": "unit",
+            "value": "bytes"
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "special",
+              "options": {
+               "match": "nan",
+               "result": {
+                "text": " ",
+                "index": 0
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Failed runs"
+          },
+          "properties": [
+           {
+            "id": "thresholds",
+            "value": {
+             "mode": "absolute",
+             "steps": [
+              {
+               "color": "text",
+               "value": null
+              },
+              {
+               "color": "red",
+               "value": 1
+              }
+             ]
+            }
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
            }
           ]
          }
@@ -1395,8 +1807,8 @@ data:
         "cellHeight": "sm",
         "sortBy": [
          {
-          "displayName": "Bad",
-          "desc": true
+          "displayName": "Backup",
+          "desc": false
          }
         ]
        },
@@ -1414,30 +1826,36 @@ data:
          "id": "organize",
          "options": {
           "indexByName": {
-           "Bad": 0,
-           "Good": 1,
-           "backup": 2
+           "backup": 0,
+           "Age": 1,
+           "Failed": 2,
+           "Size": 3,
+           "Took": 4,
+           "Good": 5
           },
           "renameByName": {
-           "backup": "Backup"
+           "backup": "Backup",
+           "Age": "Last good run",
+           "Good": "Good runs",
+           "Failed": "Failed runs"
           }
          }
         }
        ]
       },
       {
-       "id": 16,
+       "id": 5,
        "type": "timeseries",
-       "title": "Lines of the backup jobs",
-       "description": "A job that did not run has no bar.",
+       "title": "Size over time",
+       "description": "The size of each copy that goes to Google Drive, encrypted; for filebrowser and paperless the size of all files. A sudden drop can mean an empty backup. Each step of the scale is a multiple of the one below.",
        "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
        },
        "gridPos": {
-        "x": 10,
-        "y": 0,
-        "w": 14,
+        "x": 0,
+        "y": 18,
+        "w": 24,
         "h": 10
        },
        "targets": [
@@ -1448,25 +1866,25 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "kubernetes.pod_name:~\"^(backup-check|backup-google-drive|forgejo-backup|openbao-snapshot|vaultwarden-backup)-\" !{kubernetes.container_name=\"check\"} | stats by (kubernetes.pod_namespace) count() Lines",
-         "legendFormat": "{{kubernetes.pod_namespace}}",
-         "queryType": "statsRange"
+         "expr": "kubernetes.container_name:in(copy, upload) _msg:~\"^copied [a-z]+, |^processed .* files, \" | format \"<kubernetes.pod_namespace>\" as backup | extract if (\"copied\") \"copied <backup>, <size> bytes\" from _msg | extract if (\"processed\") \" files, <n> <unit> in \" from _msg | format if (n:*) \"<n><unit>\" as size | math size as bytes | stats by (backup) max(bytes) Size",
+         "queryType": "statsRange",
+         "legendFormat": "{{backup}}"
         }
        ],
        "fieldConfig": {
         "defaults": {
-         "unit": "short",
-         "min": 0,
-         "noValue": "None",
+         "unit": "bytes",
+         "noValue": "No run in this time",
          "custom": {
-          "drawStyle": "bars",
-          "fillOpacity": 70,
-          "lineWidth": 0,
-          "barWidthFactor": 0.9,
-          "showPoints": "never",
-          "stacking": {
-           "mode": "normal",
-           "group": "A"
+          "drawStyle": "line",
+          "lineWidth": 2,
+          "fillOpacity": 0,
+          "showPoints": "always",
+          "pointSize": 6,
+          "spanNulls": true,
+          "scaleDistribution": {
+           "type": "log",
+           "log": 2
           }
          }
         },
@@ -1484,22 +1902,22 @@ data:
          "hideZeros": true
         }
        },
-       "maxDataPoints": 120
+       "maxDataPoints": 168
       },
       {
-       "id": 17,
+       "id": 6,
        "type": "logs",
        "title": "Lines of the backup jobs",
-       "description": "Without the hourly check.",
+       "description": "The newest 500 lines in the selected time, without the hourly check.",
        "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
        },
        "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 28,
         "w": 24,
-        "h": 18
+        "h": 16
        },
        "targets": [
         {
@@ -1509,8 +1927,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "kubernetes.pod_name:~\"^(backup-check|backup-google-drive|forgejo-backup|openbao-snapshot|vaultwarden-backup)-\" !{kubernetes.container_name=\"check\"} !\"rclone.conf\" | format \"[<kubernetes.pod_name>] <_msg>\" as _msg",
-         "maxLines": 300,
+         "expr": "kubernetes.pod_name:~\"^(.+-backup|backup-google-drive|openbao-snapshot)-\" !\"rclone.conf\" | uniq by (_time, _stream, kubernetes.pod_name, _msg) | format \"[<kubernetes.pod_name>] <_msg>\" as _msg | fields _time, _stream, _msg",
          "queryType": "instant",
          "direction": "desc"
         }
@@ -1528,24 +1945,6 @@ data:
         "prettifyLogMessage": false,
         "showLabels": false
        }
-      }
-     ],
-     "links": [
-      {
-       "type": "dashboards",
-       "title": "Logs",
-       "tags": [
-        "logs"
-       ],
-       "asDropdown": true,
-       "keepTime": false,
-       "includeVars": false
-      },
-      {
-       "type": "link",
-       "title": "Home overview",
-       "url": "/d/home",
-       "icon": "dashboard"
       }
      ]
     }
