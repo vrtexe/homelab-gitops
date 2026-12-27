@@ -125,6 +125,7 @@ spec:
                   # Written only by a good run at 05:00, so a failed or missing one shows at 05:50
                   check google-drive google-drive 24h30m index.txt
                   check readeck readeck 26h db.sqlite3.gz.age
+                  check receipt-wrangler receipt-wrangler 26h db.sqlite3.gz.age
                   check changedetection changedetection 26h files.tar.gz.age
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age
                   check miniflux miniflux 26h db.dump.age

@@ -110,6 +110,13 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: receipt-wrangler
+        group: home
+        url: https://receipts.home.vrtexe.com/api/featureConfig
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: proxmox
         group: home
         url: https://proxmox.home.vrtexe.com/
@@ -664,6 +671,11 @@ data:
         heartbeat: *heartbeat
         alerts: *backup-alerts
       - name: readeck
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: receipt-wrangler
         group: backups
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat

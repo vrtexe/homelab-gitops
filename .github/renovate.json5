@@ -169,6 +169,7 @@
         "docker.io/vaultwarden/server",
         "docker.io/miniflux/miniflux",
         "ghcr.io/paperless-ngx/paperless-ngx",
+        "docker.io/noah231515/receipt-wrangler",
         "code.forgejo.org/forgejo-helm/forgejo",
         "ghcr.io/external-secrets/charts/external-secrets",
         "xpkg.upbound.io/crossplane-contrib/provider-keycloak",
