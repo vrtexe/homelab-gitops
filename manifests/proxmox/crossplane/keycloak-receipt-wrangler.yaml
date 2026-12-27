@@ -1,0 +1,24 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: receipt-wrangler
+spec:
+  forProvider:
+    clientId: receipt-wrangler
+    name: Receipt Wrangler
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Only the login is needed, so the tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/receipt-wrangler/receipt-wrangler.yaml
+    clientSecretSecretRef:
+      name: receipt-wrangler
+      namespace: receipt-wrangler
+      key: OIDC_CLIENT_SECRET
+    validRedirectUris:
+      - https://receipts.home.vrtexe.com/api/oidc/keycloak/callback
+  providerConfigRef:
+    name: default

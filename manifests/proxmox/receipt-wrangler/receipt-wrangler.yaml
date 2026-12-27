@@ -1,0 +1,283 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: receipt-wrangler
+  annotations:
+    # Deleting the namespace would delete the claim below
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: receipt-wrangler-data
+  namespace: receipt-wrangler
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: password
+  namespace: receipt-wrangler
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: receipt-wrangler
+  namespace: receipt-wrangler
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: receipt-wrangler
+    creationPolicy: Owner
+  dataFrom:
+    # Encrypts the client secret of Keycloak and the keys of AI services in the database.
+    # After a loss, only these have to be entered again
+    - sourceRef:
+        generatorRef: &password
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: password
+      rewrite:
+        - regexp:
+            source: password
+            target: ENCRYPTION_KEY
+    - sourceRef:
+        generatorRef: *password
+      rewrite:
+        - regexp:
+            source: password
+            target: SECRET_KEY
+    - sourceRef:
+        generatorRef: *password
+      rewrite:
+        - regexp:
+            source: password
+            target: OIDC_CLIENT_SECRET
+    # The user "admin", for when Keycloak is down
+    - sourceRef:
+        generatorRef: *password
+      rewrite:
+        - regexp:
+            source: password
+            target: ADMIN_PASSWORD
+---
+# Settings that exist only in the database: the address, the login with Keycloak and who may log in.
+# On an empty database the user "admin" has the password "admin", so take away the HTTPRoute until it is changed
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: receipt-wrangler
+  namespace: receipt-wrangler
+spec:
+  replicas: 1
+  # The volume is ReadWriteOnce, a rolling update would deadlock
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: receipt-wrangler
+  template:
+    metadata:
+      labels:
+        app: receipt-wrangler
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # A new volume belongs to root. OnRootMismatch leaves the file modes alone after the first start
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+          # The web server in the image listens on port 80
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "80"
+      initContainers:
+        # Holds the photos that wait to be read. On the volume, so that they survive a restart
+        - name: valkey
+          image: docker.io/valkey/valkey:9.2.2-alpine
+          restartPolicy: Always
+          args: [valkey-server, --bind, 127.0.0.1, --save, "", --appendonly, "yes", --appenddirname, valkey]
+          securityContext: &containerSecurityContext
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: receipt-wrangler
+          image: docker.io/noah231515/receipt-wrangler:v7.4.1
+          env:
+            - name: DB_ENGINE
+              value: sqlite
+            - name: DB_FILENAME
+              value: wrangler.db
+            - name: REDIS_HOST
+              value: 127.0.0.1
+            - name: REDIS_PORT
+              value: "6379"
+            - name: HOME
+              value: /tmp
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: receipt-wrangler
+                  key: ENCRYPTION_KEY
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: receipt-wrangler
+                  key: SECRET_KEY
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          startupProbe:
+            httpGet: &page
+              path: /api/featureConfig
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *page
+            periodSeconds: 30
+            timeoutSeconds: 10
+          securityContext: *containerSecurityContext
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              # A photo of 24 megapixels needs 250 MiB
+              memory: 768Mi
+          volumeMounts:
+            - name: data
+              mountPath: /app/receipt-wrangler-api/data
+              subPath: data
+            - name: data
+              mountPath: /app/receipt-wrangler-api/sqlite
+              subPath: sqlite
+            - name: temp
+              mountPath: /app/receipt-wrangler-api/temp
+            # A copy of the output of the container
+            - name: logs
+              mountPath: /app/receipt-wrangler-api/logs
+            - name: tmp
+              mountPath: /tmp
+            - name: run
+              mountPath: /run
+            - name: nginx
+              mountPath: /var/lib/nginx
+            - name: nginx-logs
+              mountPath: /var/log/nginx
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: receipt-wrangler-data
+        - name: temp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: logs
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: run
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: nginx
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: nginx-logs
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: receipt-wrangler
+  namespace: receipt-wrangler
+spec:
+  selector:
+    app: receipt-wrangler
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: receipt-wrangler
+  namespace: receipt-wrangler
+spec:
+  endpointSelector:
+    matchLabels:
+      app: receipt-wrangler
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Keycloak, for the login
+    - toCIDR:
+        - 92.5.182.161/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
