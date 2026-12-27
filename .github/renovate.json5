@@ -135,7 +135,12 @@
     },
     // No dated source exists, so nothing can wait: a person ticks it after checking the release date
     {
-      matchDepNames: ["ghcr.io/sergelogvinov/charts/proxmox-csi-plugin"],
+      matchDepNames: [
+        "ghcr.io/sergelogvinov/charts/proxmox-csi-plugin",
+        "data.forgejo.org/forgejo/runner",
+        "ghcr.io/opentofu/opentofu",
+        "ghcr.io/yannh/kubeconform",
+      ],
       minimumReleaseAgeBehaviour: "timestamp-optional",
       dependencyDashboardApproval: true,
     },
