@@ -19,6 +19,8 @@ spec:
       sectionName: https-auth
   extAuth:
     failOpen: true
+    # The default of 10 s is how long a request hangs when the bouncer restarts
+    timeout: 500ms
     grpc:
       backendRef:
         group: ""
