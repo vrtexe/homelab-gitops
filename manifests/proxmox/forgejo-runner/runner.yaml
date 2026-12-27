@@ -1,0 +1,344 @@
+# Runs the workflows of the private organisation "projects" in Forgejo, one job at a time.
+# Every job gets a new pod and a registration that Forgejo deletes after the job. There is no Docker:
+# the steps run beside the runner, in a Debian container with Node.js, Python, C and the tools under /opt.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forgejo-runner
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Copies the password that is generated in organisation.yaml. The account can read this one Secret and nothing else
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: password-reader
+  namespace: forgejo-runner
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: forgejo-runner-password-reader
+  namespace: forgejo
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [forgejo-runner]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: forgejo-runner-password-reader
+  namespace: forgejo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: forgejo-runner-password-reader
+subjects:
+  - kind: ServiceAccount
+    name: password-reader
+    namespace: forgejo-runner
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: forgejo
+  namespace: forgejo-runner
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: forgejo
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: password-reader
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-runner
+  namespace: forgejo-runner
+  annotations:
+    # After the password exists. Otherwise the first sync fails, and the Job in organisation.yaml never starts
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: forgejo
+    kind: SecretStore
+  target:
+    name: forgejo-runner
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: password
+      remoteRef:
+        key: forgejo-runner
+        property: password
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forgejo-runner
+  namespace: forgejo-runner
+data:
+  register.sh: |
+    set -eu
+    api() { curl -fsS --max-time 30 -u "forgejo-runner:$PASSWORD" "$@"; }
+    runners="$FORGEJO_URL/api/v1/orgs/projects/actions/runners"
+    # Left over from pods that ended without a job. Only one pod runs at a time
+    for id in $(api "$runners" | grep -o '"id":[0-9]*' | cut -d: -f2); do api -X DELETE "$runners/$id"; done
+    answer=$(api -H 'Content-Type: application/json' -d '{"name": "home", "ephemeral": true}' "$runners")
+    field() { echo "$answer" | sed -E "s/.*\"$1\":\"([^\"]+)\".*/\1/"; }
+    cat > /runner/config.yaml <<EOF
+    log:
+      level: warn
+    runner:
+      labels: ["home:host"]
+      timeout: 30m
+      fetch_interval: 5s
+    cache:
+      enabled: false
+    server:
+      connections:
+        forgejo:
+          url: $FORGEJO_URL
+          uuid: $(field uuid)
+          token: $(field token)
+    EOF
+    mkdir /runner/bin
+    ln -s /opt/runner/bin/forgejo-runner /opt/tofu/usr/local/bin/tofu /opt/helm/usr/bin/helm \
+      /opt/kubeconform/kubeconform /opt/trivy/usr/local/bin/trivy /runner/bin/
+  # Some programs fail for a user without a name
+  passwd: |
+    root:x:0:0:root:/root:/bin/bash
+    runner:x:10042:10042::/home/runner:/bin/bash
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-runner
+  namespace: forgejo-runner
+spec:
+  # A pod waits for a job, runs it and ends. The next minute brings a new pod
+  schedule: "* * * * *"
+  startingDeadlineSeconds: 60
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      # Replaces a pod that waited for a day, so that changes in this file arrive. For the time limit of a job
+      # see "timeout" above and the probe below
+      activeDeadlineSeconds: 86400
+      template:
+        metadata:
+          labels:
+            app: forgejo-runner
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          hostAliases:
+            # The Service below
+            - ip: 10.96.0.43
+              hostnames: [git.home.vrtexe.com]
+          securityContext:
+            runAsNonRoot: true
+            # Used by no other pod, because the limit of processes below counts per user
+            runAsUser: 10042
+            runAsGroup: 10042
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # The only container with the password. The jobs run in the other one
+            - name: register
+              image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+              command: [sh, /config/register.sh]
+              env:
+                - name: FORGEJO_URL
+                  value: https://git.home.vrtexe.com
+                - name: PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: forgejo-runner
+                      key: password
+              securityContext: &containerSecurityContext
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: runner
+                  mountPath: /runner
+          containers:
+            - name: runner
+              image: docker.io/library/node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5
+              command:
+                - bash
+                - -c
+                - |
+                  ulimit -u 1024
+                  # As process 1, the runner cannot be killed or stopped by a job
+                  exec forgejo-runner one-job --wait --config /runner/config.yaml
+              env:
+                - name: HOME
+                  value: /home/runner
+                - name: PATH
+                  value: /runner/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              securityContext: *containerSecurityContext
+              # A program that a job left behind can keep the runner waiting after the time limit. Then the job's
+              # folder gets older than the limit, and the pod ends
+              livenessProbe:
+                exec:
+                  command: [bash, -c, "! find ~/.cache/act -maxdepth 1 -mmin +35 | grep -q ."]
+                periodSeconds: 60
+                timeoutSeconds: 10
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              volumeMounts:
+                - name: runner
+                  mountPath: /runner
+                  readOnly: true
+                - name: config
+                  mountPath: /etc/passwd
+                  subPath: passwd
+                  readOnly: true
+                - name: work
+                  mountPath: /home/runner
+                - name: tmp
+                  mountPath: /tmp
+                - name: forgejo-runner
+                  mountPath: /opt/runner
+                  readOnly: true
+                - name: tofu
+                  mountPath: /opt/tofu
+                  readOnly: true
+                - name: helm
+                  mountPath: /opt/helm
+                  readOnly: true
+                - name: kubeconform
+                  mountPath: /opt/kubeconform
+                  readOnly: true
+                - name: trivy
+                  mountPath: /opt/trivy
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: forgejo-runner
+            - name: runner
+              emptyDir:
+                sizeLimit: 1Mi
+            - name: work
+              emptyDir:
+                sizeLimit: 4Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: forgejo-runner
+              image:
+                reference: data.forgejo.org/forgejo/runner:13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+            - name: tofu
+              image:
+                reference: ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd
+            - name: helm
+              image:
+                reference: docker.io/alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
+            - name: kubeconform
+              image:
+                reference: ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+            - name: trivy
+              image:
+                reference: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+---
+# Leads the usual address of Forgejo to the listener https-git in manifests/proxmox/gateway/internal-gateway.yaml.
+# The address is fixed, because the pod above names it
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-for-runner
+  namespace: envoy-gateway-system
+spec:
+  clusterIP: 10.96.0.43
+  selector:
+    app.kubernetes.io/name: envoy
+    app.kubernetes.io/component: proxy
+    gateway.envoyproxy.io/owning-gatewayclass: eg
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-runner
+  namespace: forgejo-runner
+spec:
+  endpointSelector:
+    matchLabels:
+      app: forgejo-runner
+  # Nothing may connect to a job
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # The port of the gateway that serves only Forgejo. Port 443 would open all other apps to the jobs
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+    # Public servers for actions, providers and schemas, but nothing at home
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

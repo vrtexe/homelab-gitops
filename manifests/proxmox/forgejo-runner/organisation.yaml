@@ -1,0 +1,129 @@
+# Creates the private organisation "projects" in Forgejo. Only its repositories can use the runner.
+# Its owner is a user without admin rights, whose only task is to register runners for it.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: forgejo-runner
+  namespace: forgejo
+spec:
+  length: 40
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-runner
+  namespace: forgejo
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: forgejo-runner
+    creationPolicy: Owner
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: forgejo-runner
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forgejo-runner
+  namespace: forgejo
+data:
+  organisation.sh: |
+    set -eu
+    # Prints the status, and the answer only if the request failed
+    request() {
+      what=$1; shift
+      code=$(curl -sS --max-time 60 -u "$FORGEJO_USER:$FORGEJO_PASSWORD" -H 'Content-Type: application/json' \
+        -o /tmp/answer -w '%{http_code}' "$@")
+      case $code in
+        2??) echo "$what: done" ;;
+        422) grep -q 'already exists' /tmp/answer && echo "$what: exists" || { echo "$what: $(cat /tmp/answer)"; exit 1; } ;;
+        *) echo "$what: HTTP $code: $(cat /tmp/answer)"; exit 1 ;;
+      esac
+    }
+    admin="$FORGEJO_URL/api/v1/admin/users"
+    request user "$admin" -d "{\"username\": \"forgejo-runner\", \"email\": \"forgejo-runner@home.vrtexe.com\",
+      \"password\": \"$RUNNER_PASSWORD\", \"must_change_password\": false, \"visibility\": \"private\"}"
+    # In case the Secret was generated again
+    request password -X PATCH "$admin/forgejo-runner" -d "{\"password\": \"$RUNNER_PASSWORD\", \"must_change_password\": false}"
+    request organisation "$admin/forgejo-runner/orgs" -d '{"username": "projects", "visibility": "private"}'
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: forgejo-runner
+  namespace: forgejo
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: forgejo-runner-organisation
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: organisation
+          image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+          command: [sh, /config/organisation.sh]
+          env:
+            # Through the gateway, because the network policy of Forgejo admits only Envoy
+            - name: FORGEJO_URL
+              value: https://git.home.vrtexe.com
+            - name: FORGEJO_USER
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-admin
+                  key: username
+            - name: FORGEJO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-admin
+                  key: password
+            - name: RUNNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-runner
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: forgejo-runner
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Mi
