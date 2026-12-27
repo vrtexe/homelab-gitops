@@ -1948,3 +1948,1002 @@ data:
       }
      ]
     }
+  public.json: |
+    {
+     "uid": "public",
+     "title": "Public side",
+     "description": "Who uses the public server, what is refused, and what does CrowdSec do?",
+     "tags": [
+      "logs"
+     ],
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "",
+     "time": {
+      "from": "now-24h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "1m",
+       "5m",
+       "15m"
+      ]
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "dashboards",
+       "title": "Logs",
+       "tags": [
+        "logs"
+       ],
+       "asDropdown": true,
+       "keepTime": false,
+       "includeVars": false
+      },
+      {
+       "type": "link",
+       "title": "At a glance",
+       "url": "/d/glance",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "Oracle overview",
+       "url": "/d/oracle",
+       "icon": "dashboard"
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "stat",
+       "title": "Visitors",
+       "description": "In the selected time, without your own programs (Gatus, Crossplane, OpenTofu, Headplane and the login check of the home gateway). They are recognised by the name they give, which a visitor could copy. No such site: somebody asked for the bare IP address or a wrong name, mostly scanners.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "({kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* !user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\") or ({kubernetes.container_name=\"keycloak\"} cluster:=oracle \"type=\\\"LOGIN_ERROR\\\"\") | stats count() if (response_code:>=0) Requests, count() if (response_code_details:=route_not_found) \"No such site\", count() if (response_code_details:=ext_authz_denied) Blocked, count() if (response_code:>=500) \"Failed\", count() if (\"LOGIN_ERROR\") \"Failed logins\"",
+         "queryType": "stats",
+         "legendFormat": "{{__name__}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "fixed",
+          "fixedColor": "blue"
+         },
+         "unit": "none"
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+         "titleSize": 14
+        }
+       }
+      },
+      {
+       "id": 2,
+       "type": "timeseries",
+       "title": "Requests of visitors by result",
+       "description": "Answered also counts the puzzle that Anubis sends. Blocked: the address is on the blocklist of CrowdSec. Failed: the app did not answer or had an error. Broken off: the visitor left before an answer.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* !user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\" | format \"Answered\" as result | format if (response_code:=0) \"Broken off\" as result | format if (response_code:>=400 response_code:<500) \"Refused or not found\" as result | format if (response_code_details:=route_not_found) \"No such site\" as result | format if (response_code_details:=ext_authz_denied) \"Blocked\" as result | format if (response_code:>=500) \"Failed\" as result | stats by (result) count() Requests",
+         "queryType": "statsRange",
+         "legendFormat": "{{result}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "unit": "short",
+         "noValue": "No requests in this time",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Answered"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "blue"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "No such site"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#8e8e8e"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Broken off"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "#c7c7c7"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Refused or not found"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "yellow"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Blocked"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "purple"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Failed"
+          },
+          "properties": [
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "red"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 96
+      },
+      {
+       "id": 3,
+       "type": "table",
+       "title": "Requests by site",
+       "description": "The first part of the name, for example \"auth\" for auth.cloud.vrtexe.com. At headscale the VPN devices count as visitors. Blocked and Failed count your own programs too. Own programs: see \"Visitors\". The address of a page is not recorded, because it can contain login codes.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* | extract_regexp \"^(?P<site>[^:.]+)\" from \":authority\" | format if (!route_name:*) \"No such site\" as site | stats by (site) count() if (!user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\") Visitors, count() if (response_code_details:=ext_authz_denied) Blocked, count() if (response_code:>=500) Failed, count() if (user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\") \"Own programs\" | sort by (Visitors desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No requests",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Site"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 90
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Visitors"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Visitors",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "site"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "site": 0,
+           "Visitors": 1,
+           "Blocked": 2,
+           "Failed": 3,
+           "Own programs": 4
+          },
+          "renameByName": {
+           "site": "Site"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 4,
+       "type": "table",
+       "title": "Why requests of visitors were refused",
+       "description": "Without your own programs.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* response_code:>=400 !user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\" | extract_regexp \"^(?P<site>[^:.]+)\" from \":authority\" | format if (!route_name:*) \"No such site\" as site | format \"The app refused it\" as reason | format if (response_code:=404) \"The app has no such page\" as reason | format if (response_code:>=500) \"The app did not answer\" as reason | format if (response_code_details:=route_not_found) \"Bare IP address or wrong name\" as reason | format if (response_code_details:=ext_authz_denied) \"On the blocklist\" as reason | format if (response_code:in(400,426) !response_code_details:=via_upstream) \"Broken request\" as reason | format if (response_code_details:=upgrade_failed) \"Connection upgrade refused\" as reason | stats by (reason, site, response_code) count() Requests | sort by (Requests desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Reason"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 130
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Site"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 85
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Requests"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 105
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Requests",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "reason",
+           "site",
+           "response_code"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "reason": 0,
+           "Requests": 1,
+           "site": 2,
+           "response_code": 3
+          },
+          "renameByName": {
+           "reason": "Reason",
+           "site": "Site",
+           "response_code": "Status"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 5,
+       "type": "timeseries",
+       "title": "CrowdSec: blocked by its list",
+       "description": "These requests were really refused. The community blocklist comes from CrowdSec and holds thousands of addresses that attacked others. It protects auth, demo and share, but not headscale. The size of the list is not recorded.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* response_code_details:=ext_authz_denied | extract_regexp \"^(?P<site>[^:.]+)\" from \":authority\" | format if (!route_name:*) \"No such site\" as site | stats by (site) count() Blocked",
+         "queryType": "statsRange",
+         "legendFormat": "{{site}}"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "min": 0,
+         "unit": "short",
+         "decimals": 0,
+         "noValue": "Nothing was blocked in this time",
+         "custom": {
+          "drawStyle": "bars",
+          "fillOpacity": 70,
+          "lineWidth": 0,
+          "barWidthFactor": 0.9,
+          "showPoints": "never",
+          "stacking": {
+           "mode": "normal",
+           "group": "A"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "list",
+         "placement": "bottom",
+         "showLegend": true
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc",
+         "hideZeros": true
+        }
+       },
+       "maxDataPoints": 96
+      },
+      {
+       "id": 6,
+       "type": "table",
+       "title": "CrowdSec: noticed by its own rules",
+       "description": "What the rules of CrowdSec found in the log of this server. \"Only recorded\" means that nobody was blocked, because the rules run as a trial.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 9
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"crowdsec-lapi\"} cluster:=oracle \" ban on \" | uniq by (_msg) | extract \") <rule> by ip <ip> (\" from _msg | extract_regexp \"^crowdsecurity/(?P<rule>.+)\" from rule | format \"Blocked\" as effect | format if (\"simulated alert\") \"Only recorded\" as effect | stats by (rule, effect) count() Times, count_uniq(ip) Addresses | sort by (Times desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "Nothing noticed",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Rule"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 130
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Effect"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 85
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Addresses"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 80
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Times"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 78
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Times",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "rule",
+           "effect"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "rule": 0,
+           "Times": 1,
+           "effect": 2,
+           "Addresses": 3
+          },
+          "renameByName": {
+           "rule": "Rule",
+           "effect": "Effect"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 7,
+       "type": "table",
+       "title": "Anubis: is the visitor a browser?",
+       "description": "Tested: Anubis sent its puzzle. Passed: a browser solved it. Refused: a program that is not welcome. Most programs never answer the puzzle, so tested is much higher than passed.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"anubis\"} cluster:=oracle host:* | extract_regexp \"^(?P<site>[^:.]+)\" from host | stats by (site) count() if (\"new challenge issued\") Tested, count() if (\"challenge accepted\") Passed, count() if (\"explicit deny\") Refused",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No visitor was tested",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Site"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 80
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Tested"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 85
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Tested",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "site"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "site": 0,
+           "Tested": 1,
+           "Passed": 2,
+           "Refused": 3
+          },
+          "renameByName": {
+           "site": "Site"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 8,
+       "type": "table",
+       "title": "Keycloak: failed logins and sessions",
+       "description": "\"Login failed\" is a wrong password or a refused login. The others are mostly harmless: an old tab, or an app with a wrong setting. User names are not shown.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "{kubernetes.container_name=\"keycloak\"} cluster:=oracle \"org.keycloak.events\" | uniq by (_msg) | extract 'type=\"<type>\"' from _msg | extract 'clientId=\"<app>\"' from _msg | extract ' error=\"<reason>\"' from _msg | format if (app:in(\"null\", none)) \"unknown\" as app | format if (type:=LOGIN_ERROR) \"Login failed\" as type | format if (type:=CODE_TO_TOKEN_ERROR) \"App could not finish the login\" as type | format if (type:=REFRESH_TOKEN_ERROR) \"Session had ended\" as type | format if (type:=IDENTITY_PROVIDER_LOGIN_ERROR) \"Login page was too old\" as type | format if (type:=RESTART_AUTHENTICATION_ERROR) \"Login started twice\" as type | format if (type:=CLIENT_LOGIN_ERROR) \"Unknown app\" as type | format if (type:=RESET_PASSWORD_ERROR) \"Password reset refused\" as type | stats by (type, app, reason) count() Times | sort by (Times desc) | limit 20",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "Nothing failed",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Event"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 125
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "App"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 95
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Reason"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 120
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Times"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 78
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Times",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "type",
+           "app",
+           "reason"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "type": 0,
+           "Times": 1,
+           "app": 2,
+           "reason": 3
+          },
+          "renameByName": {
+           "type": "Event",
+           "app": "App",
+           "reason": "Reason"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 9,
+       "type": "table",
+       "title": "Refused addresses",
+       "description": "The addresses with the most refused requests, always of the last 24 hours. Your own address can be in this list. Noticed: how often a rule of CrowdSec matched, which blocks nobody.",
+       "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 13
+       },
+       "timeFrom": "24h",
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+         },
+         "editorMode": "code",
+         "expr": "({kubernetes.container_name=\"envoy\"} cluster:=oracle response_code:* response_code:>=400 !user-agent:~\"^(Gatus|Crossplane Keycloak Provider|HashiCorp Terraform|Headplane|Go-browser)\") or ({kubernetes.container_name=\"crowdsec-lapi\"} cluster:=oracle \" ban on \") | extract_regexp \"^(?P<address>.+):[0-9]+$\" from downstream_remote_address | extract if (\" ban on \") \" by ip <address> (\" from _msg | stats by (address) count() if (response_code:>=0) Refused, count() if (response_code_details:=ext_authz_denied) Blocked, count() if (\" ban on \") Noticed | sort by (Refused desc) | limit 15",
+         "queryType": "stats"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Address"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 130
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Refused"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 95
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Refused",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "joinByLabels",
+         "options": {
+          "value": "__name__",
+          "join": [
+           "address"
+          ]
+         }
+        },
+        {
+         "id": "organize",
+         "options": {
+          "indexByName": {
+           "address": 0,
+           "Refused": 1,
+           "Blocked": 2,
+           "Noticed": 3
+          },
+          "renameByName": {
+           "address": "Address"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
