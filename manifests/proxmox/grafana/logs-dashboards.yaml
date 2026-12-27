@@ -2513,7 +2513,7 @@ data:
           "uid": "victoria-logs"
          },
          "editorMode": "code",
-         "expr": "{kubernetes.container_name=\"crowdsec-lapi\"} cluster:=oracle \" ban on \" | uniq by (_msg) | extract \") <rule> by ip <ip> (\" from _msg | extract_regexp \"^crowdsecurity/(?P<rule>.+)\" from rule | format \"Blocked\" as effect | format if (\"simulated alert\") \"Only recorded\" as effect | stats by (rule, effect) count() Times, count_uniq(ip) Addresses | sort by (Times desc) | limit 20",
+         "expr": "{kubernetes.container_name=\"crowdsec-lapi\"} cluster:=oracle (\" ban on \" or \" alert : \") | uniq by (_msg) | extract \") <rule> by ip <ip> (\" from _msg | replace_regexp (\"^(alert : )?crowdsecurity/\", \"\") at rule | format \"Blocked\" as effect | format if (\"simulated alert\" or \" alert : \") \"Only recorded\" as effect | stats by (rule, effect) count() Times, count_uniq(ip) Addresses | sort by (Times desc) | limit 20",
          "queryType": "stats"
         }
        ],
