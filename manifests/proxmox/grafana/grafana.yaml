@@ -83,7 +83,7 @@ data:
     [users]
     default_theme = system
     [dashboards]
-    default_home_dashboard_path = /dashboards/home.json
+    default_home_dashboard_path = /dashboards/glance.json
 
     # Not needed here. Gatus sends the alerts
     [analytics]
