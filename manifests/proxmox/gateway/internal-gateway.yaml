@@ -121,6 +121,22 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    # Forgejo alone, for its runner, whose network policy allows only this port. See forgejo-runner/runner.yaml
+    - name: https-git
+      protocol: HTTPS
+      port: 8443
+      hostname: git.home.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: home-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo
     - name: git-ssh
       protocol: TCP
       port: 22
@@ -179,6 +195,9 @@ spec:
     - name: internal-gateway
       namespace: envoy-gateway-system
       sectionName: https-home
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-git
   hostnames:
     - git.home.vrtexe.com
   rules:
