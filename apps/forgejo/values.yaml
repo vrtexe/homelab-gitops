@@ -1,5 +1,9 @@
 replicaCount: 1
 
+# Security release. Remove this block when the chart brings 15.0.15 or newer, otherwise it holds Forgejo back
+image:
+  tag: 15.0.15
+
 resources:
   requests:
     cpu: 50m
