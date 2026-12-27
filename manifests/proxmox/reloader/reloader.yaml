@@ -31,7 +31,7 @@ rules:
   # Whoever may change a Deployment can run any program in it, with its volumes and Secrets
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [bentopdf, share, it-tools, proxmox-metrics, paperless, rss-bridge]
+    resourceNames: [bentopdf, share, it-tools, proxmox-metrics, paperless, rss-bridge, reactflux]
     verbs: [get, patch]
   - apiGroups: [""]
     resources: [events]
@@ -121,6 +121,20 @@ subjects:
     name: reloader
     namespace: reloader
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: reloader
+  namespace: reactflux
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: reloader
+subjects:
+  - kind: ServiceAccount
+    name: reloader
+    namespace: reloader
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -148,7 +162,7 @@ spec:
         - name: reloader
           image: docker.io/stakater/reloader:v1.4.25@sha256:20e9b9442b571d9656067a888726ccf39809bb13b86b16468a5ac73615ecbf71
           args:
-            - --namespaces=bentopdf,filebrowser,it-tools,observability,paperless,rss-bridge
+            - --namespaces=bentopdf,filebrowser,it-tools,observability,paperless,rss-bridge,reactflux
             - --resources-to-ignore=secrets
             - --ignored-workload-types=jobs,cronjobs
             # Marks the pods with an annotation. The default adds a variable to the container instead
