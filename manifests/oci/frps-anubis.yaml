@@ -351,3 +351,16 @@ spec:
       recordType: A
       targets:
         - 92.5.182.161
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: docs-cloud-vrtexe-com
+  namespace: frp
+spec:
+  endpoints:
+    - dnsName: docs.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: A
+      targets:
+        - 92.5.182.161
