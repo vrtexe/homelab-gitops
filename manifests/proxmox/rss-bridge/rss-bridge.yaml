@@ -39,6 +39,8 @@ data:
     enabled_bridges[] = Vimeo
     enabled_bridges[] = Youtube
     enabled_bridges[] = YouTubeCommunityTab
+    ; News
+    enabled_bridges[] = AnthropicNews
     ; People and channels
     enabled_bridges[] = Bluesky
     enabled_bridges[] = Mastodon
