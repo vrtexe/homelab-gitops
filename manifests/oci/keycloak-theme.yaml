@@ -11,6 +11,14 @@ data:
     import=common/keycloak
     styles=css/styles.css css/base.css css/shoreline.css
     darkMode=true
+    scripts=js/social-login.js
+  social-login.js: |
+    // The login page looks for a session every 2 seconds and stops on "beforeunload", which iPhones
+    // never send. The Google login then ended with "OAuth flow failed": the page saw the new session
+    // and started a second login. Forms have a workaround in authChecker.js, links do not (26.8.4)
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("a[data-once-link]")) dispatchEvent(new Event("beforeunload"));
+    });
   base.css: |
     /* Shared wiring: maps PatternFly parts to the tokens each look defines. */
     .login-pf body { background: var(--bg); color: var(--ink); min-height: 100%; }

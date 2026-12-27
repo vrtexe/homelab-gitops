@@ -102,6 +102,7 @@ spec:
             name: keycloak-theme-shoreline
             items:
               - {key: theme.properties, path: theme.properties}
+              - {key: social-login.js, path: resources/js/social-login.js}
               - {key: base.css, path: resources/css/base.css}
               - {key: shoreline.css, path: resources/css/shoreline.css}
               - {key: inter.woff2, path: resources/fonts/inter.woff2}
