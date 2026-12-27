@@ -143,6 +143,10 @@ spec:
             k8s-app: crowdsec
             type: agent
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: crowdsec
+            k8s-app: crowdsec
+            type: appsec
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy-proxy-bouncer
             app.kubernetes.io/instance: crowdsec-bouncer
@@ -156,4 +160,32 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: crowdsec-appsec-ingress
+  namespace: crowdsec
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s-app: crowdsec
+      type: appsec
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy-proxy-bouncer
+            app.kubernetes.io/instance: crowdsec-bouncer
+      toPorts:
+        - ports:
+            - port: "7422"
+              protocol: TCP
+    # Kubelet probes.
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "6060"
               protocol: TCP

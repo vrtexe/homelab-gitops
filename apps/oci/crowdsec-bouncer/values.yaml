@@ -35,3 +35,12 @@ config:
     apiKeySecretRef:
       name: crowdsec-bouncer-key
       key: apiKey
+  waf:
+    enabled: true
+    appSecURL: http://crowdsec-appsec-service.crowdsec.svc:7422
+    apiKeySecretRef:
+      name: crowdsec-bouncer-key
+      key: apiKey
+    # Without an answer in this time the request passes
+    failOpen: true
+    httpTimeout: 100ms
