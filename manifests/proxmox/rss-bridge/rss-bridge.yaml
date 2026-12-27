@@ -1,0 +1,273 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rss-bridge
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# After a change, Reloader restarts RSS-Bridge
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rss-bridge
+  namespace: rss-bridge
+data:
+  config.ini.php: |
+    [http]
+    ; Seconds for one page. The default of 3 is too short for slow sites
+    timeout = 10
+
+    [system]
+    ; Add a site here with its name from https://github.com/RSS-Bridge/rss-bridge/tree/master/bridges
+
+    ; Any site, with your own rules
+    enabled_bridges[] = CssSelector
+    enabled_bridges[] = CssSelectorComplex
+    enabled_bridges[] = CssSelectorFeedExpander
+    enabled_bridges[] = Sitemap
+    enabled_bridges[] = WordPress
+    enabled_bridges[] = XPath
+    ; Shorten, filter or join feeds that exist
+    enabled_bridges[] = FeedMerge
+    enabled_bridges[] = FeedReducer
+    enabled_bridges[] = Filter
+    ; Video and music
+    enabled_bridges[] = Bandcamp
+    enabled_bridges[] = MixCloud
+    enabled_bridges[] = Soundcloud
+    enabled_bridges[] = Twitch
+    enabled_bridges[] = Vimeo
+    enabled_bridges[] = Youtube
+    enabled_bridges[] = YouTubeCommunityTab
+    ; People and channels
+    enabled_bridges[] = Bluesky
+    enabled_bridges[] = Mastodon
+    enabled_bridges[] = Telegram
+    enabled_bridges[] = Threads
+    enabled_bridges[] = TikTok
+    ; Software
+    enabled_bridges[] = AppleAppStore
+    enabled_bridges[] = DockerHub
+    enabled_bridges[] = GithubIssue
+    enabled_bridges[] = GithubPullRequest
+    enabled_bridges[] = GithubRelease
+    enabled_bridges[] = GithubTrending
+    enabled_bridges[] = GitlabIssue
+    enabled_bridges[] = GooglePlayStore
+    ; Shops and games
+    enabled_bridges[] = AmazonPriceTracker
+    enabled_bridges[] = EBay
+    enabled_bridges[] = EpicGamesFree
+    enabled_bridges[] = Kleinanzeigen
+    enabled_bridges[] = SteamAppNews
+  # The one in the image needs root
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log stderr;
+    events {}
+    http {
+      include mime.types;
+      access_log off;
+      server_tokens off;
+      gzip on;
+      gzip_types application/atom+xml application/rss+xml application/json text/css application/javascript;
+
+      # Every address with parameters can show text of foreign sites, and RSS-Bridge does not clean it.
+      # In the sandbox their scripts do not run. The start page has no parameters and needs its own scripts.
+      map $args $policy {
+        ""      "object-src 'none'; base-uri 'none'";
+        default "sandbox allow-popups allow-popups-to-escape-sandbox";
+      }
+
+      server {
+        listen 8080;
+        root /app;
+        location = / {
+          include fastcgi_params;
+          fastcgi_param SCRIPT_FILENAME /app/index.php;
+          # The gateway ends TLS. Without this line the feeds contain http addresses
+          fastcgi_param HTTPS on;
+          fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+          add_header Content-Security-Policy $policy always;
+        }
+        location /static/ {}
+        location / {
+          return 404;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rss-bridge
+  namespace: rss-bridge
+  annotations:
+    configmap.reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rss-bridge
+  template:
+    metadata:
+      labels:
+        app: rss-bridge
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rss-bridge
+          image: docker.io/rssbridge/rss-bridge:2026-12-19@sha256:ec70ae2da66236338ca5b91c194e0f8b65826de25541306a3d6a760d6eb41c72
+          # The start script of the image writes into its own folders, which are read-only here
+          command: [sh, -c, "nginx && exec php-fpm8.2 --nodaemonize"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /?action=health
+              port: http
+            timeoutSeconds: 5
+          livenessProbe:
+            # Only nginx: slow sites can keep PHP busy for a while
+            httpGet:
+              path: /static/favicon.svg
+              port: http
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              # Five pages at once, each with the 128 MiB that PHP allows
+              memory: 768Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.ini.php
+              subPath: config.ini.php
+              readOnly: true
+            - name: config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: cache
+              mountPath: /app/cache
+            - name: tmp
+              mountPath: /tmp
+            - name: tmp
+              mountPath: /run/php
+            - name: tmp
+              mountPath: /var/lib/nginx
+      volumes:
+        - name: config
+          configMap:
+            name: rss-bridge
+        # Lost at a restart, then RSS-Bridge reads the sites again
+        - name: cache
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rss-bridge
+  namespace: rss-bridge
+spec:
+  selector:
+    app: rss-bridge
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+# Without a login: Miniflux could not read the feeds behind one
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rss-bridge
+  namespace: rss-bridge
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - bridge.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: rss-bridge
+          port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: rss-bridge
+  namespace: rss-bridge
+spec:
+  endpointSelector:
+    matchLabels:
+      app: rss-bridge
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Visitors type in the addresses: every public web server, but nothing at home, on the VPN or in the clusters
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

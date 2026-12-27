@@ -10,6 +10,7 @@
     { "name": "Miniflux", "description": "News feeds", "url": "https://miniflux.home.vrtexe.com", "icon": "miniflux.svg", "group": "Daily", "check": "home_miniflux" },
     { "name": "ntfy", "description": "Alerts", "url": "https://ntfy.home.vrtexe.com", "icon": "ntfy.svg", "group": "Operate", "favourite": true, "check": "home_ntfy" },
     { "name": "Readeck", "description": "Read later", "url": "https://readeck.home.vrtexe.com", "icon": "readeck.svg", "group": "Daily", "check": "home_readeck" },
+    { "name": "RSS-Bridge", "description": "Feeds for sites without one", "url": "https://bridge.home.vrtexe.com", "icon": "rss-bridge.svg", "group": "Daily", "check": "home_rss-bridge" },
     { "name": "Grafana", "description": "Graphs", "url": "https://grafana.home.vrtexe.com", "icon": "grafana.svg", "group": "Operate", "favourite": true, "check": "home_grafana" },
     { "name": "BookStack", "description": "Wiki", "url": "https://wiki.home.vrtexe.com", "icon": "bookstack.svg", "group": "Daily", "check": "home_bookstack" },
     { "name": "Changes", "description": "Watch web pages", "url": "https://changes.home.vrtexe.com", "icon": "changedetection.svg", "group": "Daily", "check": "home_changedetection" },

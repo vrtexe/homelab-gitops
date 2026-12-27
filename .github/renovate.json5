@@ -149,6 +149,8 @@
 
     // Even minor versions are the stable line
     { matchDepNames: ["nginx"], allowedVersions: "/^\\d+\\.\\d*[02468]([.-]|$)/" },
+    // The versions are dates
+    { matchDepNames: ["docker.io/rssbridge/rss-bridge"], versioning: "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$" },
     // The line with long-term support
     { matchDepNames: ["docker.io/library/mariadb"], allowedVersions: "/^11\\.8\\./" },
 
