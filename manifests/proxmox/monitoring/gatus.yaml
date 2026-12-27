@@ -304,6 +304,31 @@ data:
           - "[STATUS] == 404"
           - "[BODY] == Please use the complete link."
         alerts: *alerts
+      # A wrong link of the right length goes all the way to Paperless
+      - name: docs
+        group: cloud
+        url: https://docs.cloud.vrtexe.com/share/CheckThatAWrongLinkGives404AndNotTheLoginPage00000
+        interval: 2m
+        conditions:
+          - "[STATUS] == 404"
+          - "[BODY] == This link has expired or does not exist."
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+      # Must stay closed: nothing of Paperless except share links is public
+      - name: docs-login
+        group: cloud
+        url: https://docs.cloud.vrtexe.com/accounts/login/
+        interval: 2m
+        conditions: &docs-closed
+          - "[STATUS] == 404"
+          - "[BODY] == This link has expired or does not exist."
+        alerts: *alerts
+      - name: docs-api
+        group: cloud
+        url: https://docs.cloud.vrtexe.com/api/
+        interval: 2m
+        conditions: *docs-closed
+        alerts: *alerts
       - name: kubernetes-api
         group: cloud
         url: tcp://auth.cloud.vrtexe.com:6443
