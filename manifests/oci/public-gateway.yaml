@@ -119,3 +119,15 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-docs
+      protocol: HTTPS
+      port: 443
+      hostname: docs.cloud.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: docs-tls
+      allowedRoutes:
+        namespaces:
+          from: All

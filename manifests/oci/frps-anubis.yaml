@@ -236,7 +236,7 @@ spec:
             - name: COOKIE_DOMAIN
               value: "cloud.vrtexe.com"
             - name: REDIRECT_DOMAINS
-              value: "demo.cloud.vrtexe.com,share.cloud.vrtexe.com,cloud.vrtexe.com"
+              value: "demo.cloud.vrtexe.com,share.cloud.vrtexe.com,docs.cloud.vrtexe.com,cloud.vrtexe.com"
             - name: SERVE_ROBOTS_TXT
               value: "true"
             - name: ED25519_PRIVATE_KEY_HEX
@@ -351,6 +351,91 @@ spec:
       recordType: A
       targets:
         - 92.5.182.161
+---
+# Share links of Paperless and nothing else of it. manifests/proxmox/paperless/share-links.yaml checks the address again
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: docs-public
+  namespace: frp
+spec:
+  parentRefs:
+    - name: public-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-docs
+  hostnames:
+    - docs.cloud.vrtexe.com
+  rules:
+    - matches:
+        - method: GET
+          path: &link
+            type: RegularExpression
+            value: /share/[A-Za-z0-9]{50}/?
+        - method: HEAD
+          path: *link
+      filters:
+        - &headers
+          type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: X-Robots-Tag
+                value: noindex, nofollow
+              - name: X-Content-Type-Options
+                value: nosniff
+              - name: Cache-Control
+                value: no-store
+      backendRefs:
+        - name: anubis
+          port: 8923
+      # Envoy cuts a response after 15s by default, too short for a large document
+      timeouts:
+        request: 0s
+    # The check of Anubis
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /.within.website
+      backendRefs:
+        - name: anubis
+          port: 8923
+    # Everything else, for example a link that was cut off
+    - filters:
+        - *headers
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: docs-not-found
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: docs-not-found
+  namespace: frp
+spec:
+  directResponse:
+    statusCode: 404
+    contentType: text/plain; charset=utf-8
+    body:
+      type: Inline
+      inline: This link has expired or does not exist.
+---
+# As for share-public. Fewer, because Paperless keeps every document in its memory until the visitor has it all
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: docs-public
+  namespace: frp
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: docs-public
+  circuitBreaker:
+    maxConnections: 5
+  # Requests that never end stay here and do not use up the connections
+  requestBuffer:
+    limit: 1Ki
 ---
 apiVersion: externaldns.k8s.io/v1alpha1
 kind: DNSEndpoint
