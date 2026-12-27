@@ -46,6 +46,14 @@ data:
     localPort = 80
     customDomains = ["share.cloud.vrtexe.com"]
 
+    # Share links of Paperless. Through the gateway at home, which checks the address again: paperless/share-links.yaml
+    [[proxies]]
+    name = "docs-public"
+    type = "http"
+    localIP = "envoy-eg-d8c59e83.envoy-gateway-system.svc"
+    localPort = 80
+    customDomains = ["docs.cloud.vrtexe.com"]
+
     # Not public: frps opens this port only inside its pod, see the Service blocky-home in manifests/oci/frps-anubis.yaml
     [[proxies]]
     name = "blocky-home"

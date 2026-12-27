@@ -98,6 +98,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    # Share links of Paperless from the internet, through the tunnel. See paperless/share-links.yaml
+    - name: http-docs
+      protocol: HTTP
+      port: 80
+      hostname: docs.cloud.vrtexe.com
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: paperless
     - name: https-home
       protocol: HTTPS
       port: 443
