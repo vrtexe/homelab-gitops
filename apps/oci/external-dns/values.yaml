@@ -6,14 +6,15 @@ domainFilters:
   - cloud.vrtexe.com
   - home.vrtexe.com
 
+# MX and TXT for the mail domain; the first three are the default
+managedRecordTypes: [A, AAAA, CNAME, MX, TXT]
+
 policy: sync
 txtOwnerId: talos-oci
 
 extraArgs:
   - --txt-prefix=externaldns-%{record_type}.
   - --gateway-namespace=envoy-gateway-system
-  - --default-targets=92.5.182.161
-  - --force-default-targets
 
 resources:
   requests:
