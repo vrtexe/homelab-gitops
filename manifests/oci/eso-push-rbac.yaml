@@ -210,3 +210,31 @@ subjects:
   - kind: ServiceAccount
     name: eso-push
     namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eso-push
+  namespace: mail
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["stalwart-passwords"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eso-push
+  namespace: mail
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eso-push
+subjects:
+  - kind: ServiceAccount
+    name: eso-push
+    namespace: kube-system

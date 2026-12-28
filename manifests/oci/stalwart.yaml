@@ -1,0 +1,256 @@
+# Mail server, only for the test domain mailtest.cloud.vrtexe.com so far. Everything in the plan
+# below is set again at each start; accounts made by hand are kept.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mail
+  labels:
+    # The mail ports are host ports
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stalwart-data
+  namespace: mail
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stalwart-config
+  namespace: mail
+data:
+  config.json: |
+    {"@type":"RocksDb","path":"/var/lib/stalwart/"}
+  plan.ndjson: |
+    {"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"test":{"name":"mailtest.cloud.vrtexe.com","certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Manual"},"dnsManagement":{"@type":"Manual"}}}}
+    {"@type":"upsert","object":"Certificate","matchOn":["certificate"],"value":{"cert":{"certificate":{"@type":"File","filePath":"/tls/tls.crt"},"privateKey":{"@type":"File","filePath":"/tls/tls.key"}}}}
+    {"@type":"update","object":"SystemSettings","value":{"defaultHostname":"mail.cloud.vrtexe.com","defaultDomainId":"#test","defaultCertificateId":"#cert"}}
+    {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"smtp":{"name":"smtp","bind":{"[::]:25":true},"protocol":"smtp"},"submissions":{"name":"submissions","bind":{"[::]:465":true},"protocol":"smtp","implicitTls":true},"imaps":{"name":"imaps","bind":{"[::]:993":true},"protocol":"imap","implicitTls":true},"http":{"name":"http","bind":{"[::]:8080":true},"protocol":"http"}}}
+    {"@type":"upsert","object":"MtaRoute","matchOn":["name"],"value":{"oci":{"@type":"Relay","name":"oci","description":"OCI Email Delivery, because OCI blocks outgoing port 25","host":"smtp.email.eu-frankfurt-1.oci.oraclecloud.com","port":587,"protocol":"smtp","implicitTls":false,"allowInvalidCerts":false,"auth":{"@type":"Basic","username":"@SMTP_USER@","secret":{"@type":"File","filePath":"/secrets/smtp-pass"}}}}}
+    {"@type":"upsert","object":"MtaTlsStrategy","matchOn":["name"],"value":{"oci":{"name":"oci","description":"Never sends the password of the relay without a valid certificate","startTls":"require","allowInvalidCerts":false,"dane":"disable","mtaSts":"disable"}}}
+    {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'oci'"},"tls":{"else":"'oci'"}}}
+    {"@type":"update","object":"DmarcReportSettings","value":{"aggregateSendFrequency":{"else":"disable"},"failureSendFrequency":{"else":"false"}}}
+    {"@type":"update","object":"TlsReportSettings","value":{"sendFrequency":{"else":"disable"}}}
+    {"@type":"upsert","object":"Account","matchOn":["name","domainId"],"value":{"admin":{"@type":"User","name":"admin","domainId":"#test","roles":{"@type":"Admin"},"credentials":{"0":{"@type":"Password","secret":"@ADMIN_PASSWORD@"}}},"tester":{"@type":"User","name":"test","domainId":"#test","roles":{"@type":"User"},"credentials":{"0":{"@type":"Password","secret":"@TEST_PASSWORD@"}}}}}
+  configure.sh: |
+    # Applies the plan to a private server in recovery mode, before the real one starts
+    set -eu
+    export STALWART_RECOVERY_MODE=1 STALWART_RECOVERY_MODE_BIND=127.0.0.1
+    password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+    STALWART_RECOVERY_ADMIN="admin:$password" stalwart --config /etc/stalwart/config.json &
+    server=$!
+    i=0
+    until curl -fs -o /dev/null http://127.0.0.1:8080/healthz/live; do
+      i=$((i + 1))
+      [ $i -lt 60 ]
+      sleep 1
+    done
+    sed -e "s|@SMTP_USER@|$(cat /secrets/smtp-user)|" \
+      -e "s|@ADMIN_PASSWORD@|$(cat /secrets/admin)|" \
+      -e "s|@TEST_PASSWORD@|$(cat /secrets/test)|" /etc/stalwart/plan.ndjson |
+      HOME=/tmp STALWART_URL=http://127.0.0.1:8080 STALWART_USER=admin STALWART_PASSWORD=$password \
+        /cli/usr/local/bin/stalwart-cli apply --stdin
+    kill $server
+    wait $server || true
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mail-tls
+  namespace: mail
+spec:
+  secretName: mail-tls
+  dnsNames:
+    - mail.cloud.vrtexe.com
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stalwart
+  namespace: mail
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: stalwart
+  template:
+    metadata:
+      labels:
+        app: stalwart
+      annotations:
+        # Raise it with every change of the ConfigMap, which alone does not restart the pod
+        config-revision: "1"
+    spec:
+      # The MX record points at the address of this node
+      nodeSelector:
+        kubernetes.io/hostname: node-1
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: configure
+          image: &image ghcr.io/stalwartlabs/stalwart:v1.3.2
+          command: ["sh", "/etc/stalwart/configure.sh"]
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              # The binary carries this capability and does not start without it
+              add: [NET_BIND_SERVICE]
+          resources: &resources
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - &config-mount
+              name: config
+              mountPath: /etc/stalwart
+              readOnly: true
+            - &data-mount
+              name: data
+              mountPath: /var/lib/stalwart
+            - &secrets-mount
+              name: secrets
+              mountPath: /secrets
+              readOnly: true
+            - &tls-mount
+              name: tls
+              mountPath: /tls
+              readOnly: true
+            - &tmp-mount
+              name: tmp
+              mountPath: /tmp
+            - name: cli
+              mountPath: /cli
+              readOnly: true
+      containers:
+        - name: stalwart
+          image: *image
+          ports:
+            - name: smtp
+              containerPort: 25
+              hostPort: 25
+              protocol: TCP
+            - name: submissions
+              containerPort: 465
+              hostPort: 465
+              protocol: TCP
+            - name: imaps
+              containerPort: 993
+              hostPort: 993
+              protocol: TCP
+          securityContext: *security
+          resources: *resources
+          # Stalwart reads the certificate only when it starts, so a renewed one fails the liveness probe
+          lifecycle:
+            postStart:
+              exec:
+                command: ["cp", "/tls/tls.crt", "/tmp/loaded.crt"]
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - cmp /tls/tls.crt /tmp/loaded.crt && curl -fsS -o /dev/null http://127.0.0.1:8080/healthz/live
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/healthz/ready"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - *config-mount
+            - *data-mount
+            - *secrets-mount
+            - *tls-mount
+            - *tmp-mount
+      volumes:
+        - name: config
+          configMap:
+            name: stalwart-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: stalwart-data
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: stalwart-passwords
+              # From `tofu output mail_smtp` in the infrastructure repository
+              - secret:
+                  name: stalwart-smtp
+                  items:
+                    - key: username
+                      path: smtp-user
+                    - key: password
+                      path: smtp-pass
+        - name: tls
+          secret:
+            secretName: mail-tls
+            defaultMode: 0440
+        - name: tmp
+          emptyDir: {}
+        - name: cli
+          image:
+            reference: ghcr.io/stalwartlabs/cli:2.0.2
+---
+# The web interface and API on port 8080 stay closed: only a port-forward reaches them
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: stalwart-ingress
+  namespace: mail
+spec:
+  endpointSelector:
+    matchLabels:
+      app: stalwart
+  ingress:
+    - fromEntities:
+        - world
+        - cluster
+      toPorts:
+        - ports:
+            - port: "25"
+              protocol: TCP
+            - port: "465"
+              protocol: TCP
+            - port: "993"
+              protocol: TCP
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: mail-cloud-vrtexe-com
+  namespace: mail
+spec:
+  endpoints:
+    - dnsName: mail.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: A
+      targets:
+        - 130.61.138.22

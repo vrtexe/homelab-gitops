@@ -1,0 +1,85 @@
+# Passwords of the mail server on OCI, manifests/oci/stalwart.yaml. Read them with
+# kubectl -n external-secrets get secret oci-mail-passwords
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-mail
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: mail
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: oci-mail
+  namespace: external-secrets
+spec:
+  length: 32
+  digits: 8
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-mail-passwords
+  namespace: external-secrets
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: oci-mail-passwords
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: oci-mail
+      rewrite:
+        - regexp:
+            source: password
+            target: admin
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: oci-mail
+      rewrite:
+        - regexp:
+            source: password
+            target: test
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-mail-passwords
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-mail
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-mail-passwords
+  data:
+    - match:
+        remoteRef:
+          remoteKey: stalwart-passwords
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
