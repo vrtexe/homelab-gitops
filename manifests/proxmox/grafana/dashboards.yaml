@@ -6029,8 +6029,803 @@ data:
        },
        "options": {
         "mode": "markdown",
-        "content": "**Machines**\n- [All machines](/d/machines): how full are they?\n- [Home overview](/d/home): what uses the most?\n- [Oracle overview](/d/oracle): the same, with network\n- [Proxmox overview](/d/proxmox): is the disk healthy?\n\n**Apps**\n- [Apps and storage](/d/apps): is there enough space?\n- [One application](/d/application): what does it use?\n\n**Logs**\n- [Public side](/d/public): who visits, what is refused?\n- [Backups](/d/logs-backups): when did they run?\n- [Errors](/d/logs-errors): what is new?\n- [Home gateway](/d/logs-gateway): who uses what?\n- [Changes](/d/logs-changes): what did Argo CD do?\n- [Logs](/d/logs): search everything"
+        "content": "**Machines**\n- [All machines](/d/machines): how full are they?\n- [Home overview](/d/home): what uses the most?\n- [Oracle overview](/d/oracle): the same, with network\n- [Proxmox overview](/d/proxmox): is the disk healthy?\n\n**Apps**\n- [Apps and storage](/d/apps): is there enough space?\n- [One application](/d/application): what does it use?\n- [Vulnerabilities](/d/vulnerabilities): which images need an update?\n\n**Logs**\n- [Public side](/d/public): who visits, what is refused?\n- [Backups](/d/logs-backups): when did they run?\n- [Errors](/d/logs-errors): what is new?\n- [Home gateway](/d/logs-gateway): who uses what?\n- [Changes](/d/logs-changes): what did Argo CD do?\n- [Logs](/d/logs): search everything"
        }
+      }
+     ]
+    }
+  vulnerabilities.json: |
+    {
+     "uid": "vulnerabilities",
+     "title": "Vulnerabilities",
+     "description": "Which images at home have known flaws that an update fixes?",
+     "schemaVersion": 41,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "15m",
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timepicker": {
+      "refresh_intervals": [
+       "5m",
+       "15m",
+       "1h"
+      ]
+     },
+     "templating": {
+      "list": [
+       {
+        "type": "query",
+        "name": "image",
+        "label": "Image",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "victoria-metrics"
+        },
+        "query": {
+         "query": "label_values(trivy_image_info, image_repository)",
+         "refId": "image"
+        },
+        "definition": "label_values(trivy_image_info, image_repository)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+         "text": "All",
+         "value": "$__all"
+        }
+       }
+      ]
+     },
+     "annotations": {
+      "list": []
+     },
+     "links": [
+      {
+       "type": "link",
+       "title": "At a glance",
+       "url": "/d/glance",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "Home overview",
+       "url": "/d/home",
+       "icon": "dashboard"
+      },
+      {
+       "type": "link",
+       "title": "One application",
+       "url": "/d/application",
+       "icon": "dashboard"
+      }
+     ],
+     "panels": [
+      {
+       "id": 1,
+       "type": "stat",
+       "title": "Critical flaws",
+       "description": "A flaw counts once for each image. Only flaws that an update fixes are listed. Trivy looks at every image again after a week.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count(count by (image_repository, image_tag, vuln_id) (trivy_vulnerability_id{severity=\"Critical\"})) or 0 * count(trivy_image_info)",
+         "legendFormat": "",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 2,
+       "type": "stat",
+       "title": "High flaws",
+       "description": "A flaw counts once for each image. Only flaws that an update fixes are listed.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count(count by (image_repository, image_tag, vuln_id) (trivy_vulnerability_id{severity=\"High\"})) or 0 * count(trivy_image_info)",
+         "legendFormat": "",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 3,
+       "type": "stat",
+       "title": "Images out of support",
+       "description": "The system inside these images gets no more updates. New flaws are then often not listed at all.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count(count by (image_repository, image_tag) (trivy_image_info{image_os_eosl=\"true\"})) or 0 * count(trivy_image_info)",
+         "legendFormat": "",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 4,
+       "type": "stat",
+       "title": "Images checked",
+       "description": "Only the home cluster, without the Cilium agent and without Java files. Trivy does not see the Oracle cluster, Talos or Proxmox, and it misses flaws in programs without a list of their parts.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count(count by (image_repository, image_tag) (trivy_image_info))",
+         "legendFormat": "",
+         "instant": true
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "No data",
+         "color": {
+          "mode": "thresholds"
+         },
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "blue",
+            "value": null
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto"
+       }
+      },
+      {
+       "id": 5,
+       "type": "table",
+       "title": "Images",
+       "description": "Select an image to see only its flaws below. System: what the image is built on, empty for images without one.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 14
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count by (namespace, image_repository, image_tag) (count by (namespace, image_repository, image_tag, vuln_id) (trivy_vulnerability_id{severity=\"Critical\"}))",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "B",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count by (namespace, image_repository, image_tag) (count by (namespace, image_repository, image_tag, vuln_id) (trivy_vulnerability_id{severity=\"High\"}))",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        },
+        {
+         "refId": "C",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "max by (namespace, image_repository, image_tag, image_os_family, image_os_name, image_os_eosl) (trivy_image_info)",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62,
+          "filterable": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Image"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 230
+           },
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Show its flaws",
+              "url": "/d/vulnerabilities?var-image=${__data.fields.Image:percentencode}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "App"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 110
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Version"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 110
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Critical"
+          },
+          "properties": [
+           {
+            "id": "noValue",
+            "value": "0"
+           },
+           {
+            "id": "custom.width",
+            "value": 120
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "red"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "High"
+          },
+          "properties": [
+           {
+            "id": "noValue",
+            "value": "0"
+           },
+           {
+            "id": "custom.width",
+            "value": 100
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "color",
+            "value": {
+             "mode": "fixed",
+             "fixedColor": "orange"
+            }
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Support"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 90
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "value",
+              "options": {
+               "true": {
+                "text": "Ended",
+                "color": "orange",
+                "index": 0
+               },
+               "false": {
+                "text": "Yes",
+                "color": "text",
+                "index": 1
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Critical",
+          "desc": true
+         },
+         {
+          "displayName": "High",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "merge",
+         "options": {}
+        },
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "Value #C": true
+          },
+          "indexByName": {
+           "image_repository": 0,
+           "image_tag": 1,
+           "Value #A": 2,
+           "Value #B": 3,
+           "namespace": 4,
+           "image_os_family": 5,
+           "image_os_name": 6,
+           "image_os_eosl": 7
+          },
+          "renameByName": {
+           "image_repository": "Image",
+           "image_tag": "Version",
+           "namespace": "App",
+           "Value #A": "Critical",
+           "Value #B": "High",
+           "image_os_family": "System",
+           "image_os_name": "System version",
+           "image_os_eosl": "Support"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 6,
+       "type": "table",
+       "title": "Flaws",
+       "description": "Select a flaw to read about it. Score: how serious it is in general, up to 10. Whether it matters here depends on how the app uses the package.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+       },
+       "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 20
+       },
+       "targets": [
+        {
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "victoria-metrics"
+         },
+         "range": false,
+         "expr": "count by (image_repository, image_tag, vuln_id, severity, vuln_score, resource, installed_version, fixed_version) (trivy_vulnerability_id{image_repository=~\"$image\"})",
+         "legendFormat": "",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "noValue": "None",
+         "custom": {
+          "align": "left",
+          "wrapText": true,
+          "wrapHeaderText": true,
+          "minWidth": 62,
+          "filterable": true
+         }
+        },
+        "overrides": [
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Image"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 150
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Flaw"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 140
+           },
+           {
+            "id": "links",
+            "value": [
+             {
+              "title": "Read about it",
+              "url": "https://osv.dev/vulnerability/${__value.raw}",
+              "targetBlank": true
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Level"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 105
+           },
+           {
+            "id": "custom.cellOptions",
+            "value": {
+             "type": "color-text"
+            }
+           },
+           {
+            "id": "mappings",
+            "value": [
+             {
+              "type": "value",
+              "options": {
+               "Critical": {
+                "text": "Critical",
+                "color": "red",
+                "index": 0
+               },
+               "High": {
+                "text": "High",
+                "color": "orange",
+                "index": 1
+               }
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Score"
+          },
+          "properties": [
+           {
+            "id": "custom.width",
+            "value": 105
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Package"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 260
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Installed"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 110
+           }
+          ]
+         },
+         {
+          "matcher": {
+           "id": "byName",
+           "options": "Fixed in"
+          },
+          "properties": [
+           {
+            "id": "custom.minWidth",
+            "value": 110
+           }
+          ]
+         }
+        ]
+       },
+       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+         {
+          "displayName": "Level",
+          "desc": false
+         },
+         {
+          "displayName": "Score",
+          "desc": true
+         }
+        ]
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true,
+           "Value": true
+          },
+          "indexByName": {
+           "image_repository": 0,
+           "image_tag": 1,
+           "vuln_id": 2,
+           "severity": 3,
+           "vuln_score": 4,
+           "resource": 5,
+           "installed_version": 6,
+           "fixed_version": 7
+          },
+          "renameByName": {
+           "image_repository": "Image",
+           "image_tag": "Version",
+           "vuln_id": "Flaw",
+           "severity": "Level",
+           "vuln_score": "Score",
+           "resource": "Package",
+           "installed_version": "Installed",
+           "fixed_version": "Fixed in"
+          }
+         }
+        }
+       ]
       }
      ]
     }

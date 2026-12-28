@@ -30,7 +30,7 @@
       customType: "regex",
       managerFilePatterns: ["/^(apps|manifests)/.+\\.yaml$/"],
       matchStrings: [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>v?\\d\\S+)",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>v?\\d[^\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?",
       ],
     },
     {
@@ -163,6 +163,7 @@
     // Client and server must match
     { matchDepNames: ["ghcr.io/fatedier/frp{c,s}"], groupName: "frp" },
     { matchFileNames: ["apps/proxmox-capi-operator.yaml", "manifests/proxmox/capi/**"], groupName: "Cluster API" },
+    { matchDepNames: ["trivy-operator", "docker.io/aquasec/trivy-operator", "docker.io/aquasec/trivy"], groupName: "Trivy" },
 
     // A new major version needs a dump and a restore
     { matchDepNames: ["docker.io/library/postgres", "ghcr.io/cloudnative-pg/postgresql"], major: { enabled: false } },

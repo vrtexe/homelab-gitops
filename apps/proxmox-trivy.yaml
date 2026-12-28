@@ -1,0 +1,126 @@
+# Looks for known vulnerabilities in the images that run at home. The result is in Grafana, dashboard "Vulnerabilities"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-trivy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  # Removing this file removes everything: the operator, its reports and the volume with the database
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      path: manifests/proxmox/trivy
+    - repoURL: https://aquasecurity.github.io/helm-charts/
+      chart: trivy-operator
+      targetRevision: 0.39.0
+      helm:
+        releaseName: trivy-operator
+        valuesObject:
+          image:
+            # renovate: datasource=docker depName=docker.io/aquasec/trivy-operator
+            tag: 0.37.0@sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46
+          # The chart's own roles may create Jobs in every namespace, and a Job can use every Secret there
+          rbac:
+            create: false
+          # A Job of a CronJob runs the same image, and so do nearly all others
+          targetWorkloads: pod,replicaset,statefulset,daemonset,cronjob
+          operator:
+            configAuditScannerEnabled: false
+            rbacAssessmentScannerEnabled: false
+            infraAssessmentScannerEnabled: false
+            clusterComplianceEnabled: false
+            exposedSecretScannerEnabled: false
+            sbomGenerationEnabled: false
+            accessGlobalSecretsAndServiceAccount: false
+            # One server keeps the database of 2 GB, so the scans do not each download it
+            builtInTrivyServer: true
+            scanJobsConcurrentLimit: 1
+            scanJobTimeout: 15m
+            # Every image is scanned again after a week
+            scannerReportTTL: 168h
+            # One series for each vulnerability of each image
+            metricsVulnIdEnabled: true
+            # One series for each image, with its operating system
+            metricsImageInfo: true
+          compliance:
+            specs: []
+          priorityClassName: scan
+          podSecurityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          trivyOperator:
+            scanJobPodPriorityClassName: scan
+            # Six containers of one pod use this image. They are scanned at the same time, and that took 2 GB of memory
+            excludeImages: quay.io/cilium/cilium:*
+            scanJobPodTemplatePodSecurityContext:
+              runAsNonRoot: true
+              runAsUser: 65534
+              runAsGroup: 65534
+              seccompProfile:
+                type: RuntimeDefault
+          trivy:
+            image:
+              # renovate: datasource=docker depName=docker.io/aquasec/trivy
+              tag: 0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+            severity: HIGH,CRITICAL
+            ignoreUnfixed: true
+            # Docker Hub limits the downloads of the home address. The operator calls it index.docker.io
+            registry:
+              mirror:
+                index.docker.io: mirror.gcr.io
+            # Java files need another database, 1 GB to download and 3 GB on the disk of the node, and no app at home
+            # is written in Java. Remove this line for the first one that is
+            skipFiles: "**/*.jar"
+            timeout: 15m0s
+            priorityClassName: scan
+            storageClassName: proxmox-lvm
+            # One scan
+            resources:
+              requests:
+                cpu: 50m
+                memory: 100Mi
+              limits:
+                cpu: null
+                memory: 512Mi
+            server:
+              podSecurityContext:
+                runAsUser: 65534
+                runAsNonRoot: true
+                fsGroup: 65534
+                seccompProfile:
+                  type: RuntimeDefault
+              securityContext:
+                privileged: false
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 128Mi
+                limits:
+                  cpu: null
+                  memory: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: trivy
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

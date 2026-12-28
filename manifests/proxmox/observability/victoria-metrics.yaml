@@ -134,6 +134,32 @@ data:
             regex:
               - kubelet_volume_stats_available_bytes
               - kubelet_volume_stats_capacity_bytes
+      # Known vulnerabilities in the images at home, from manifests/proxmox/trivy
+      - job_name: trivy
+        static_configs:
+          # The Service has no address of its own, so this is the port of the pod
+          - targets: ["trivy-operator.trivy.svc:8080"]
+        metric_relabel_configs:
+          - action: keep_metrics
+            regex:
+              - trivy_image_info
+              - trivy_vulnerability_id
+          # The operator loses the level of many findings (github.com/aquasecurity/trivy-operator/issues/3147).
+          # It looks only for high and critical ones, so the score decides between the two
+          - source_labels: [severity, vuln_score]
+            regex: Unknown;(9|10).*
+            target_label: severity
+            replacement: Critical
+          - source_labels: [severity]
+            regex: Unknown
+            target_label: severity
+            replacement: High
+          # For an image with a digest it writes the whole name into the tag
+          - source_labels: [image_tag]
+            regex: .+:(.+)
+            target_label: image_tag
+          - action: labeldrop
+            regex: class|container_name|image_digest|image_registry|last_modified_date|name|package_type|pkg_path|published_date|resource_kind|resource_name|target|vuln_title
       # The servers of the Oracle cluster, through its API server. The list of servers comes from there, too.
       # The volumes are folders on the node disk and have no figures of their own.
       # Series from home have no label "cluster"
