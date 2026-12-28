@@ -11,7 +11,7 @@ spec:
       ref: repo
     - repoURL: https://charts.crossplane.io/stable
       chart: crossplane
-      targetRevision: 2.3.3
+      targetRevision: 2.3.8
       helm:
         valueFiles:
           - $repo/apps/crossplane/values.yaml
