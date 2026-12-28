@@ -44,6 +44,13 @@ data:
     secretKey = "{{ .Envs.FRP_TOKEN }}"
     localIP = "127.0.0.1"
     localPort = 7500
+
+    [[proxies]]
+    name = "stalwart-web"
+    type = "stcp"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    localIP = "stalwart-web.mail.svc"
+    localPort = 8080
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -110,7 +117,7 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
-        # Offers the web page to the frpc at home, through the tunnel
+        # Offers its own web page and the one of Stalwart to the frpc at home, through the tunnel
         - name: dashboard
           image: ghcr.io/fatedier/frpc:v0.72.1
           args: ["-c", "/etc/frp/dashboard.toml"]

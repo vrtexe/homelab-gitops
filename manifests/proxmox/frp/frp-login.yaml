@@ -64,6 +64,8 @@ spec:
         - ports:
             - port: "7500"
               protocol: TCP
+            - port: "7501"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:

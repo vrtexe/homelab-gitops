@@ -177,6 +177,10 @@ spec:
               containerPort: 993
               hostPort: 993
               protocol: TCP
+          env:
+            # The browser reaches the web page through the gateway at home, manifests/proxmox/frp/stalwart-web.yaml
+            - name: STALWART_PUBLIC_URL
+              value: https://mail.home.vrtexe.com
           securityContext: *security
           resources: *resources
           # Stalwart reads the certificate only when it starts, so a renewed one fails the liveness probe
@@ -240,7 +244,21 @@ spec:
           image:
             reference: ghcr.io/stalwartlabs/cli:2.0.2
 ---
-# The web interface and API on port 8080 stay closed: only a port-forward reaches them
+apiVersion: v1
+kind: Service
+metadata:
+  # Not "stalwart": Kubernetes would then set variables like STALWART_PORT, and Stalwart reads STALWART_*
+  name: stalwart-web
+  namespace: mail
+spec:
+  selector:
+    app: stalwart
+  ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+---
+# The web page and API on port 8080 are open only to the tunnel, which carries them to the gateway at home
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -261,6 +279,14 @@ spec:
             - port: "465"
               protocol: TCP
             - port: "993"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frps
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
 ---
 apiVersion: externaldns.k8s.io/v1alpha1

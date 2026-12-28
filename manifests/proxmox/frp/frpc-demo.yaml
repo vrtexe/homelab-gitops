@@ -70,6 +70,15 @@ data:
     secretKey = "{{ .Envs.FRP_TOKEN }}"
     bindAddr = "0.0.0.0"
     bindPort = 7500
+
+    # stalwart-web.yaml
+    [[visitors]]
+    name = "stalwart-web-visitor"
+    type = "stcp"
+    serverName = "stalwart-web"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    bindAddr = "0.0.0.0"
+    bindPort = 7501
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -111,6 +120,9 @@ spec:
           ports:
             - name: dashboard
               containerPort: 7500
+              protocol: TCP
+            - name: stalwart-web
+              containerPort: 7501
               protocol: TCP
           volumeMounts:
             - name: config
