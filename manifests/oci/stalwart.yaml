@@ -255,3 +255,33 @@ spec:
       recordType: A
       targets:
         - 130.61.138.22
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: mailtest-cloud-vrtexe-com
+  namespace: mail
+spec:
+  endpoints:
+    - dnsName: mailtest.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: MX
+      targets:
+        - 10 mail.cloud.vrtexe.com
+    # Outgoing mail leaves through OCI Email Delivery, never from this server
+    - dnsName: mailtest.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: TXT
+      targets:
+        - v=spf1 include:eu.rp.oracleemaildelivery.com ~all
+    - dnsName: _dmarc.mailtest.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: TXT
+      targets:
+        - v=DMARC1; p=none
+    # OCI signs the mail. The target is `tofu output mail_dkim` in the infrastructure repository
+    - dnsName: oci-fra-2026._domainkey.mailtest.cloud.vrtexe.com
+      recordTTL: 3600
+      recordType: CNAME
+      targets:
+        - oci-fra-2026.mailtest.cloud.vrtexe.com.dkim.fra1.oracleemaildelivery.com
