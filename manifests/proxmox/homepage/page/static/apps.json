@@ -25,7 +25,6 @@
     { "name": "Keycloak", "description": "Users and logins", "url": "https://auth.cloud.vrtexe.com/admin/homelab/console/", "icon": "keycloak.svg", "group": "Cloud", "check": "cloud_keycloak" },
     { "name": "My account", "description": "Your login", "url": "https://auth.cloud.vrtexe.com/realms/homelab/account/", "icon": "my-account.svg", "group": "Cloud", "check": "cloud_keycloak" },
     { "name": "Demo", "description": "Public test page", "url": "https://demo.cloud.vrtexe.com", "icon": "demo.svg", "group": "Cloud", "check": "cloud_demo" },
-    { "name": "Theme preview", "description": "Login page designs", "url": "https://themes.home.vrtexe.com", "icon": "theme-preview.svg", "group": "More" },
     { "name": "GitOps repository", "description": "GitHub", "url": "https://github.com/vrtexe/homelab-gitops", "icon": "gitops-repository.svg", "group": "More" },
     { "name": "Infrastructure repository", "description": "GitHub", "url": "https://github.com/vrtexe/home-lab-infrastructure", "icon": "infrastructure-repository.svg", "group": "More" }
   ],

@@ -206,13 +206,6 @@ data:
         client: *no-redirect
         conditions: *login
         alerts: *login-alert
-      - name: login-theme-preview
-        group: home
-        url: https://themes.home.vrtexe.com/
-        interval: 2m
-        client: *no-redirect
-        conditions: *login
-        alerts: *login-alert
       - name: login-frp
         group: home
         url: https://frp.home.vrtexe.com/static/
