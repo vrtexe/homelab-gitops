@@ -20,6 +20,15 @@ spec:
       labels:
         app: keycloak
     spec:
+      # Preferred only, so that it can still start on the control plane when the worker is down
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.8.4
