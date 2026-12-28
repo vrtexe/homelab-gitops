@@ -40,6 +40,7 @@ data:
     {"@type":"update","object":"DmarcReportSettings","value":{"aggregateSendFrequency":{"else":"disable"},"failureSendFrequency":{"else":"false"}}}
     {"@type":"update","object":"TlsReportSettings","value":{"sendFrequency":{"else":"disable"}}}
     {"@type":"upsert","object":"Account","matchOn":["name","domainId"],"value":{"admin":{"@type":"User","name":"admin","domainId":"#test","roles":{"@type":"Admin"},"credentials":{"0":{"@type":"Password","secret":"@ADMIN_PASSWORD@"}}},"tester":{"@type":"User","name":"test","domainId":"#test","roles":{"@type":"User"},"credentials":{"0":{"@type":"Password","secret":"@TEST_PASSWORD@"}}}}}
+    {"@type":"upsert","object":"Tracer","matchOn":["@type"],"value":{"stdout":{"@type":"Stdout","enable":true,"level":"info","ansi":false,"multiline":false,"buffered":false,"lossy":false}}}
   configure.sh: |
     # Applies the plan to a private server in recovery mode, before the real one starts
     set -eu
@@ -92,7 +93,7 @@ spec:
         app: stalwart
       annotations:
         # Raise it with every change of the ConfigMap, which alone does not restart the pod
-        config-revision: "1"
+        config-revision: "2"
     spec:
       # The MX record points at the address of this node
       nodeSelector:
