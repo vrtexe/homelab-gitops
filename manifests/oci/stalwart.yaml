@@ -23,6 +23,19 @@ spec:
       storage: 10Gi
 ---
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stalwart-backup
+  namespace: mail
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: stalwart-config
@@ -40,6 +53,7 @@ data:
     {"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}},"else":"'oci'"},"tls":{"else":"'oci'"}}}
     {"@type":"update","object":"DmarcReportSettings","value":{"aggregateSendFrequency":{"else":"disable"},"failureSendFrequency":{"else":"false"}}}
     {"@type":"update","object":"TlsReportSettings","value":{"sendFrequency":{"else":"disable"}}}
+    {"@type":"update","object":"DataRetention","value":{"backupTarget":{"@type":"FileSystem","path":"/var/backups/stalwart"},"backupSchedule":{"@type":"Daily","hour":3,"minute":0},"backupVerify":"full"}}
     {"@type":"upsert","object":"Account","matchOn":["name","domainId"],"value":{"admin":{"@type":"User","name":"admin","domainId":"#test","roles":{"@type":"Admin"},"credentials":{"0":{"@type":"Password","secret":"@ADMIN_PASSWORD@"}}},"tester":{"@type":"User","name":"test","domainId":"#test","roles":{"@type":"User"},"credentials":{"0":{"@type":"Password","secret":"@TEST_PASSWORD@"}}}}}
     {"@type":"upsert","object":"Tracer","matchOn":["@type"],"value":{"stdout":{"@type":"Stdout","enable":true,"level":"info","ansi":false,"multiline":false,"buffered":false,"lossy":false}}}
   configure.sh: |
@@ -94,7 +108,7 @@ spec:
         app: stalwart
       annotations:
         # Raise it with every change of the ConfigMap, which alone does not restart the pod
-        config-revision: "3"
+        config-revision: "4"
     spec:
       # The MX record points at the address of this node
       nodeSelector:
@@ -190,6 +204,8 @@ spec:
             - *secrets-mount
             - *tls-mount
             - *tmp-mount
+            - name: backup
+              mountPath: /var/backups/stalwart
       volumes:
         - name: config
           configMap:
@@ -197,6 +213,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: stalwart-data
+        - name: backup
+          persistentVolumeClaim:
+            claimName: stalwart-backup
         - name: secrets
           projected:
             defaultMode: 0440

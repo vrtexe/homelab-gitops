@@ -219,7 +219,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: ["stalwart-passwords"]
+    resourceNames: ["stalwart-passwords", "backup-s3"]
     verbs: ["get", "update"]
   - apiGroups: [""]
     resources: ["secrets"]

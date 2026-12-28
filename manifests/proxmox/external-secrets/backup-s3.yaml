@@ -84,6 +84,8 @@ spec:
       kind: ClusterSecretStore
     - name: oci-headscale
       kind: ClusterSecretStore
+    - name: oci-mail
+      kind: ClusterSecretStore
   selector:
     secret:
       name: backup-s3

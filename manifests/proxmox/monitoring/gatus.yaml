@@ -629,6 +629,11 @@ data:
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat
         alerts: *backup-alerts
+      - name: stalwart
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
       - name: headscale
         group: backups
         token: ${BACKUP_CHECK_TOKEN}
