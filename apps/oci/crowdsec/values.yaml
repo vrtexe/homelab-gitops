@@ -2,6 +2,7 @@ container_runtime: containerd
 
 image:
   # The newest stable chart still has v1.8.2. Remove this line with the next chart version
+  # renovate: datasource=docker depName=docker.io/crowdsecurity/crowdsec
   tag: v1.8.3
 
 # Without this the chart renders a new random Secret on every Argo CD refresh.

@@ -10,6 +10,7 @@ metadata:
   namespace: postgres
 spec:
   instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
   bootstrap:
     initdb:
       database: keycloak

@@ -54,6 +54,13 @@
       datasourceTemplate: "github-release-attachments",
     },
     {
+      // The image of a CloudNativePG database
+      customType: "regex",
+      managerFilePatterns: ["/^manifests/.+\\.yaml$/"],
+      matchStrings: ["imageName: (?<depName>[^\\s:]+):(?<currentValue>[^\\s@]+)"],
+      datasourceTemplate: "docker",
+    },
+    {
       customType: "regex",
       managerFilePatterns: ["/^apps/.+\\.yaml$/"],
       matchStrings: ["https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<currentValue>[^/\\s]+)/"],
@@ -95,6 +102,13 @@
       registryUrls: ["https://code.forgejo.org"],
       extractVersion: "^v(?<version>.+)$",
     },
+    {
+      matchDepNames: ["forgejo/forgejo"],
+      registryUrls: ["https://code.forgejo.org"],
+      extractVersion: "^v(?<version>.+)$",
+    },
+    // The same page also lists the releases of the chart
+    { matchDepNames: ["kubernetes-sigs/metrics-server"], extractVersion: "^(?<version>v\\d.+)$" },
     {
       matchDepNames: ["codeberg.org/readeck/readeck"],
       overrideDatasource: "forgejo-releases",
@@ -140,6 +154,7 @@
         "data.forgejo.org/forgejo/runner",
         "ghcr.io/opentofu/opentofu",
         "ghcr.io/yannh/kubeconform",
+        "ghcr.io/cloudnative-pg/postgresql",
       ],
       minimumReleaseAgeBehaviour: "timestamp-optional",
       dependencyDashboardApproval: true,
@@ -150,7 +165,7 @@
     { matchFileNames: ["apps/proxmox-capi-operator.yaml", "manifests/proxmox/capi/**"], groupName: "Cluster API" },
 
     // A new major version needs a dump and a restore
-    { matchDepNames: ["docker.io/library/postgres"], major: { enabled: false } },
+    { matchDepNames: ["docker.io/library/postgres", "ghcr.io/cloudnative-pg/postgresql"], major: { enabled: false } },
 
     // Even minor versions are the stable line
     { matchDepNames: ["nginx"], allowedVersions: "/^\\d+\\.\\d*[02468]([.-]|$)/" },
@@ -176,6 +191,7 @@
         "ghcr.io/paperless-ngx/paperless-ngx",
         "docker.io/noah231515/receipt-wrangler",
         "code.forgejo.org/forgejo-helm/forgejo",
+        "forgejo/forgejo",
         "ghcr.io/external-secrets/charts/external-secrets",
         "xpkg.upbound.io/crossplane-contrib/provider-keycloak",
         "ghcr.io/oracle/provider-family-oci",
@@ -212,8 +228,12 @@
       prHeader: "Merging puts this live within minutes. CloudNativePG 1.32 removes the backup section that pg-shared uses, so move to the Barman Cloud plugin before that version.",
     },
     {
-      matchDepNames: ["crowdsec"],
+      matchDepNames: ["crowdsec", "docker.io/crowdsecurity/crowdsec"],
       prHeader: "Merging puts this live within minutes. First set hub_branch in apps/oci/crowdsec/values.yaml to a commit that fits the new CrowdSec version.",
+    },
+    {
+      matchDepNames: ["ghcr.io/cloudnative-pg/postgresql"],
+      prHeader: "Merging restarts the database of Keycloak, so logins stop for some minutes. Check the last backup first.",
     },
     {
       matchFileNames: ["apps/forgejo/values.yaml"],
