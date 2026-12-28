@@ -1,5 +1,6 @@
-# Mail server, only for the test domain mailtest.cloud.vrtexe.com so far. Everything in the plan
-# below is set again at each start; accounts made by hand are kept.
+# Mail server for vrtexe.com and the test domain mailtest.cloud.vrtexe.com. Everything in the plan below
+# is set again at each start. Mailboxes of people are made by hand and kept, so that no address is in Git.
+# The DNS records of vrtexe.com are at Cloudflare.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -30,7 +31,7 @@ data:
   config.json: |
     {"@type":"RocksDb","path":"/var/lib/stalwart/"}
   plan.ndjson: |
-    {"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"test":{"name":"mailtest.cloud.vrtexe.com","certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Manual"},"dnsManagement":{"@type":"Manual"}}}}
+    {"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"test":{"name":"mailtest.cloud.vrtexe.com","certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Manual"},"dnsManagement":{"@type":"Manual"}},"main":{"name":"vrtexe.com","certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Manual"},"dnsManagement":{"@type":"Manual"}}}}
     {"@type":"upsert","object":"Certificate","matchOn":["certificate"],"value":{"cert":{"certificate":{"@type":"File","filePath":"/tls/tls.crt"},"privateKey":{"@type":"File","filePath":"/tls/tls.key"}}}}
     {"@type":"update","object":"SystemSettings","value":{"defaultHostname":"mail.cloud.vrtexe.com","defaultDomainId":"#test","defaultCertificateId":"#cert"}}
     {"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"smtp":{"name":"smtp","bind":{"[::]:25":true},"protocol":"smtp"},"submissions":{"name":"submissions","bind":{"[::]:465":true},"protocol":"smtp","implicitTls":true},"imaps":{"name":"imaps","bind":{"[::]:993":true},"protocol":"imap","implicitTls":true},"http":{"name":"http","bind":{"[::]:8080":true},"protocol":"http"}}}
@@ -93,7 +94,7 @@ spec:
         app: stalwart
       annotations:
         # Raise it with every change of the ConfigMap, which alone does not restart the pod
-        config-revision: "2"
+        config-revision: "3"
     spec:
       # The MX record points at the address of this node
       nodeSelector:
