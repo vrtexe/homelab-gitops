@@ -243,6 +243,14 @@ data:
         conditions:
           - "[STATUS] == 401"
         alerts: *login-alert
+      # The web page of the mail server comes from OCI through the tunnel
+      - name: mail
+        group: home
+        url: https://mail.home.vrtexe.com/healthz/live
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: blocky
         group: home
         url: 192.168.100.30
@@ -325,6 +333,23 @@ data:
         url: https://docs.cloud.vrtexe.com/api/
         interval: 2m
         conditions: *docs-closed
+        alerts: *alerts
+      # Where mail programs read their mail
+      - name: mail
+        group: cloud
+        url: tls://mail.cloud.vrtexe.com:993
+        interval: 2m
+        conditions:
+          - "[CONNECTED] == true"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
+      # Where other mail servers deliver
+      - name: mail-delivery
+        group: cloud
+        url: tcp://mail.cloud.vrtexe.com:25
+        interval: 2m
+        conditions:
+          - "[CONNECTED] == true"
         alerts: *alerts
       - name: kubernetes-api
         group: cloud
