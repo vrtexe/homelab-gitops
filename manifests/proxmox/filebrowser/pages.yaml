@@ -20,6 +20,10 @@ data:
       header -Server
       # Works without any uploaded file, and starts with a dot so that no page can have this address
       respond /.health 200
+      vars {
+        site Pages
+        who "Everybody at home and in the VPN can open them."
+      }
       root /srv/shared/sites
       file_server {
         hide .*
@@ -34,9 +38,11 @@ data:
     	The file list of Caddy 2.11.9 (caddy file-server export-template, Apache License 2.0, The Caddy Authors) in the look of the start page.
     	Changed: the styles, a few labels, the note for an empty folder, the footer, and the second mode for public links:
     	with "vars share_base https://host" in the Caddyfile, every entry links to that address and gets a "Copy link" button, and folders also get "Look inside".
+    	"site" and "who" in the Caddyfile name the list and say who can open it.
     	Font: Rubik, SIL Open Font License 1.1, The Rubik Project Authors.
     */ -}}
     {{- $share := trimSuffix "/" (placeholder "http.vars.share_base") -}}
+    {{- $site := placeholder "http.vars.site" -}}
     {{ $nonce := uuidv4 -}}
     {{ $nonceAttribute := print "nonce=" (quote $nonce) -}}
     {{ $csp := printf "default-src 'none'; img-src 'self'; font-src data:; object-src 'none'; base-uri 'none'; script-src 'nonce-%s'; style-src 'nonce-%s'; frame-ancestors 'self'; form-action 'self';" $nonce $nonce -}}
@@ -347,7 +353,7 @@ data:
     <!DOCTYPE html>
     <html lang="en">
     	<head>
-    		<title>{{html .Name}}</title>
+    		<title>{{if ne .Name "/"}}{{html .Name}}{{if $site}}, {{end}}{{end}}{{html $site}}</title>
     		<link rel="canonical" href="{{.Path}}/"  />
     		<meta charset="utf-8">
     		<meta name="color-scheme" content="light dark">
@@ -475,7 +481,7 @@ data:
     	{{- $here := printf "%s%s/" $share (trimSuffix "/" .Path)}}
     	<header>
     		<div class="wrapper">
-    			<div class="breadcrumbs">Folder Path</div>
+    			<div class="breadcrumbs">{{if $site}}<b>{{html $site}}</b>. {{html (placeholder "http.vars.who")}}{{else}}Folder{{end}}</div>
     				<h1>
     					{{range $i, $crumb := .Breadcrumbs}}<a href="{{html $crumb.Link}}">{{html $crumb.Text}}</a>{{if ne $i 0}}/{{end}}{{end}}
     				</h1>

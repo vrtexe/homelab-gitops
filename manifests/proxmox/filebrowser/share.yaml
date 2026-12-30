@@ -40,7 +40,11 @@ data:
     # Private: the same files with a list everywhere and the public address of each entry
     :8081 {
       import common
-      vars share_base https://share.cloud.vrtexe.com
+      vars {
+        share_base https://share.cloud.vrtexe.com
+        site "Public files"
+        who "Everybody on the internet who has the complete link can open them."
+      }
       file_server {
         hide .*
         # The list also for a folder with an index.html
