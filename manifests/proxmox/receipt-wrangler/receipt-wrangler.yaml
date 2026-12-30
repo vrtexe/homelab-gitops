@@ -44,7 +44,8 @@ spec:
   refreshPolicy: CreatedOnce
   target:
     name: receipt-wrangler
-    creationPolicy: Owner
+    # With Owner, keys restored by hand would be replaced by new ones
+    creationPolicy: Orphan
   dataFrom:
     # Encrypts the client secret of Keycloak and the keys of AI services in the database.
     # Every backup holds the four values, because a restored database needs the same ones
