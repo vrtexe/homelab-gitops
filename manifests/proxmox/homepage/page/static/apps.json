@@ -24,6 +24,7 @@
     { "name": "frp", "description": "Tunnels", "url": "https://frp.home.vrtexe.com", "icon": "frp.svg", "group": "Cloud", "check": "home_frp" },
     { "name": "Keycloak", "description": "Users and logins", "url": "https://auth.cloud.vrtexe.com/admin/homelab/console/", "icon": "keycloak.svg", "group": "Cloud", "check": "cloud_keycloak" },
     { "name": "My account", "description": "Your login", "url": "https://auth.cloud.vrtexe.com/realms/homelab/account/", "icon": "my-account.svg", "group": "Cloud", "check": "cloud_keycloak" },
+    { "name": "Mail", "description": "Mailboxes", "url": "https://mail.home.vrtexe.com", "icon": "mail.svg", "group": "Cloud", "check": "home_mail" },
     { "name": "Demo", "description": "Public test page", "url": "https://demo.cloud.vrtexe.com", "icon": "demo.svg", "group": "Cloud", "check": "cloud_demo" },
     { "name": "GitOps repository", "description": "GitHub", "url": "https://github.com/vrtexe/homelab-gitops", "icon": "gitops-repository.svg", "group": "More" },
     { "name": "Infrastructure repository", "description": "GitHub", "url": "https://github.com/vrtexe/home-lab-infrastructure", "icon": "infrastructure-repository.svg", "group": "More" }
@@ -42,6 +43,7 @@
     "backups_headscale": "Headscale",
     "backups_keycloak-base": "Keycloak, full copy",
     "backups_keycloak-wal": "Keycloak, changes",
+    "backups_stalwart": "Mail server",
     "backups_google-drive": "Google Drive copy"
   }
 }
