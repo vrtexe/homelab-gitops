@@ -47,7 +47,7 @@ spec:
     creationPolicy: Owner
   dataFrom:
     # Encrypts the client secret of Keycloak and the keys of AI services in the database.
-    # After a loss, only these have to be entered again
+    # Every backup holds the four values, because a restored database needs the same ones
     - sourceRef:
         generatorRef: &password
           apiVersion: generators.external-secrets.io/v1alpha1

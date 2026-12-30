@@ -78,6 +78,9 @@ spec:
                   gzip -c db.sqlite3 | ./age -r "$AGE_RECIPIENT" -o /backup/db.sqlite3.gz.age
                   tar -cz -C /data ./data |
                     ./age -r "$AGE_RECIPIENT" -o /backup/files.tar.gz.age
+                  # A restored database opens only with these keys
+                  tar -chz -C /keys ADMIN_PASSWORD ENCRYPTION_KEY OIDC_CLIENT_SECRET SECRET_KEY |
+                    ./age -r "$AGE_RECIPIENT" -o /backup/keys.tar.gz.age
               env:
                 - name: AGE_VERSION
                   value: v1.4.0
@@ -100,6 +103,9 @@ spec:
                 - name: data
                   mountPath: /data
                   readOnly: true
+                - name: keys
+                  mountPath: /keys
+                  readOnly: true
                 # Holds the readable copies, so the upload does not mount it
                 - name: work
                   mountPath: /work
@@ -113,7 +119,7 @@ spec:
                 - -euc
                 - |
                   dest="s3:homelab-backups/receipt-wrangler/$(date -u +%Y%m%dT%H%M%SZ)"
-                  rclone copy /backup/files.tar.gz.age "$dest" -v
+                  rclone copy /backup "$dest" --exclude db.sqlite3.gz.age -v
                   # Last and on its own: the monitoring takes the database as proof of a complete backup
                   rclone copy /backup/db.sqlite3.gz.age "$dest" -v
                   # Runs only after a good upload, so a broken job never expires the last backups.
@@ -147,6 +153,9 @@ spec:
             - name: data
               persistentVolumeClaim:
                 claimName: receipt-wrangler-data
+            - name: keys
+              secret:
+                secretName: receipt-wrangler
             - name: work
               emptyDir:
                 sizeLimit: 2Gi
