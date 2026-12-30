@@ -54,6 +54,13 @@
       datasourceTemplate: "github-release-attachments",
     },
     {
+      // The built-in manager does not read an image with a YAML anchor
+      customType: "regex",
+      managerFilePatterns: ["/^manifests/.+\\.yaml$/"],
+      matchStrings: ["image: &\\w+ (?<depName>[^\\s:@]+):(?<currentValue>[^\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"],
+      datasourceTemplate: "docker",
+    },
+    {
       // The image of a CloudNativePG database
       customType: "regex",
       managerFilePatterns: ["/^manifests/.+\\.yaml$/"],
@@ -79,6 +86,7 @@
     { matchDepNames: ["ghcr.io/fatedier/frps"], overridePackageName: "fatedier/frps" },
     // Headscale is published with and without a leading v
     { matchDepNames: ["ghcr.io/juanfont/headscale"], overridePackageName: "headscale/headscale", allowedVersions: "/^\\d/" },
+    { matchDepNames: ["ghcr.io/stalwartlabs/stalwart"], overridePackageName: "stalwartlabs/stalwart" },
     { matchDepNames: ["ghcr.io/0xerr0r/blocky"], overridePackageName: "spx01/blocky" },
     { matchDepNames: ["ghcr.io/paperless-ngx/paperless-ngx"], overridePackageName: "paperlessngx/paperless-ngx" },
     { matchDepNames: ["quay.io/openbao/openbao"], overridePackageName: "openbao/openbao" },
@@ -191,6 +199,7 @@
         "docker.io/miniflux/miniflux",
         "ghcr.io/paperless-ngx/paperless-ngx",
         "docker.io/noah231515/receipt-wrangler",
+        "ghcr.io/stalwartlabs/stalwart",
         "code.forgejo.org/forgejo-helm/forgejo",
         "forgejo/forgejo",
         "ghcr.io/external-secrets/charts/external-secrets",
@@ -267,6 +276,7 @@
       ],
       prPriority: 10,
     },
-    { matchDepNames: ["docker.io/renovate/renovate"], schedule: ["* 0-6 1 * *"] },
+    // GitHub starts the job hours late, so a single night would never match
+    { matchDepNames: ["docker.io/renovate/renovate"], schedule: ["* * 1-7 * *"] },
   ],
 }
