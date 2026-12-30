@@ -38,6 +38,9 @@ initPreScript: |
     done
     rm -rf /tmp/theme-lutinglt
   fi
+  # The files were renamed above, so the automatic themes must load the new names
+  sed -i 's#\./theme-github-#./theme-forgejo-github-#g' "$CSS_DIR/theme-forgejo-github-auto.css"
+  sed -i 's#\./theme-github-#./theme-gitea-github-#g' "$CSS_DIR/theme-gitea-github-auto.css"
   if [ ! -f "$CSS_DIR/theme-catppuccin-mocha-mauve.css" ]; then
     curl -fsSL https://github.com/catppuccin/gitea/releases/download/v1.0.2/catppuccin-gitea.tar.gz | tar -xzf - -C "$CSS_DIR"
   fi
