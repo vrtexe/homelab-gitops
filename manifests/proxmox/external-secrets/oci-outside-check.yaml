@@ -1,0 +1,77 @@
+# Topic at ntfy.sh for the outside check, manifests/oci/outside-check.yaml. Read it with
+# kubectl -n external-secrets get secret oci-outside-check -o jsonpath='{.data.topic}' | base64 -d
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-outside-check
+spec:
+  conditions:
+    - namespaces:
+        - external-secrets
+  provider:
+    kubernetes:
+      remoteNamespace: outside-check
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: oci-outside-check
+  namespace: external-secrets
+spec:
+  length: 32
+  digits: 8
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-outside-check
+  namespace: external-secrets
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: oci-outside-check
+    # Owner would replace a topic that was restored by hand, and the phones would hear nothing more
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: oci-outside-check
+      rewrite:
+        - regexp:
+            source: password
+            target: topic
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-outside-check
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-outside-check
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-outside-check
+  data:
+    - match:
+        remoteRef:
+          remoteKey: ntfy-topic
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore

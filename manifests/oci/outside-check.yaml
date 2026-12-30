@@ -1,0 +1,140 @@
+# Watches the house from outside. ntfy and Gatus run at home, so without this nobody hears of a power or internet cut.
+# The messages go straight to ntfy.sh. Everyone who knows the topic can read them, so the topic is a secret
+# (manifests/proxmox/external-secrets/oci-outside-check.yaml) and the text names no address.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outside-check
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gatus-config
+  namespace: outside-check
+data:
+  config.yaml: |
+    alerting:
+      ntfy:
+        url: https://ntfy.sh
+        topic: ${NTFY_TOPIC}
+        priority: 4
+        default-alert:
+          # 10 minutes, so that a restart of the machine at home stays silent
+          failure-threshold: 5
+          success-threshold: 2
+          send-on-resolved: true
+          # ntfy.sh keeps a message for 12 hours
+          minimum-reminder-interval: 10h
+    endpoints:
+      - name: home
+        # This page runs at home, and the tunnel brings it here
+        url: https://demo.cloud.vrtexe.com/
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          # An Anubis challenge page also answers 200
+          - "[BODY] == pat(*Hello from Proxmox*)"
+        ui:
+          # They would be part of the message
+          hide-conditions: true
+        alerts:
+          - type: ntfy
+            description: "Home cannot be reached from outside. The power, the internet, the machine or the tunnel is down. As long as this lasts, the normal alerts can be missing too."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gatus
+  namespace: outside-check
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gatus
+  template:
+    metadata:
+      labels:
+        app: gatus
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gatus
+          image: ghcr.io/twin/gatus:v5.38.0
+          env:
+            - name: NTFY_TOPIC
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-topic
+                  key: topic
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            # No subPath: Gatus reloads the file when the ConfigMap changes
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: gatus-config
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gatus
+  namespace: outside-check
+spec:
+  endpointSelector:
+    matchLabels:
+      app: gatus
+  ingress:
+    # Kubelet probes
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
