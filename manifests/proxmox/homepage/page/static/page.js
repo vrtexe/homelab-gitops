@@ -71,7 +71,7 @@ const BLOCKS = {
     const rows = [...keys].map(k => { const c = found(k); return { name: config.backups[k] || c.name, c, s: state(c) } });
     const bad = rows.filter(r => r.s == 'down').length, old = rows.filter(r => r.s == 'unknown').length;
     el.classList.toggle('bad', bad > 0);
-    return `<p class="big">${bad ? `${bad} failed` : old ? 'Not sure' : 'All good'}</p>${old ? `<p class="note">${old} of ${rows.length} without a current report</p>` : ''}<ul>${rows.map(r => row(r.name, { up: 'good', down: r.c?.since ? `failed ${ago(r.c.since)}` : 'failed', unknown: 'no report' }[r.s], r.s == 'up' ? '' : 'bad')).join('')}</ul>`;
+    return `<p class="big">${bad ? `${bad} failed` : old ? 'Not sure' : 'All good'}</p>${old ? `<p class="note">${old} of ${rows.length} without a current report</p>` : ''}<ul>${rows.map(r => row(r.name, { up: 'good', down: r.c?.since ? `failed ${ago(r.c.since)}` : 'failed', unknown: 'no report' }[r.s], r.s == 'down' ? 'bad' : '')).join('')}</ul>`;
   },
   memory() {
     const list = data.memory; if (!list?.length) return;
