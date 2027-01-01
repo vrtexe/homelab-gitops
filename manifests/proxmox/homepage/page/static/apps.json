@@ -15,6 +15,7 @@
     { "name": "RSS-Bridge", "description": "Feeds for sites without one", "url": "https://bridge.home.vrtexe.com", "icon": "rss-bridge.svg", "group": "Daily", "check": "home_rss-bridge" },
     { "name": "Grafana", "description": "Graphs", "url": "https://grafana.home.vrtexe.com", "icon": "grafana.svg", "group": "Operate", "favourite": true, "check": "home_grafana" },
     { "name": "BookStack", "description": "Wiki", "url": "https://wiki.home.vrtexe.com", "icon": "bookstack.svg", "group": "Daily", "check": "home_bookstack" },
+    { "name": "Bible atlas", "description": "Maps and timeline", "url": "https://bible.home.vrtexe.com", "icon": "bible-atlas.svg", "group": "Daily", "check": "home_bible-atlas" },
     { "name": "Changes", "description": "Watch web pages", "url": "https://changes.home.vrtexe.com", "icon": "changedetection.svg", "group": "Daily", "check": "home_changedetection" },
     { "name": "Gatus", "description": "Status", "url": "https://status.home.vrtexe.com", "icon": "gatus.svg", "group": "Operate" },
     { "name": "Argo CD", "description": "Deployments", "url": "https://argocd.home.vrtexe.com", "icon": "argo-cd.svg", "group": "Operate", "check": "home_argocd" },
