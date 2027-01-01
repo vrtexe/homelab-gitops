@@ -110,6 +110,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: bible-atlas
+        group: home
+        # Answers 404 when the files of the page are missing
+        url: https://bible.home.vrtexe.com/.health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+        alerts: *alerts
       - name: paperless
         group: home
         url: https://paperless.home.vrtexe.com/accounts/login/
