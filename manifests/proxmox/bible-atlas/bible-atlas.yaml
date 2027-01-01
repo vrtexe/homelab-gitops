@@ -103,15 +103,12 @@ data:
       }
       # Everything else in the repository gets 404: .git, test, README.md, the build of the maps
       @page {
-        path / /index.html /mk.html /en.html /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles
+        path / /index.html /mk.html /en.html /sw.js /files.json /manifest.webmanifest /icons/* /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles
         file {path} {path}/index.html
       }
       handle @page {
-        # The page asks for its files with ?v=<version>, so a changed file has a new address
-        @versioned query v=*
-        @other not query v=*
-        header @versioned Cache-Control "public, max-age=31536000, immutable"
-        header @other Cache-Control no-cache
+        # Browsers ask for every file anew. sw.js saves the page and loads only what changed in files.json
+        header Cache-Control no-cache
         file_server
       }
       handle {
