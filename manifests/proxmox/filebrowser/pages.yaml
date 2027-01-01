@@ -20,6 +20,12 @@ data:
       header -Server
       # Works without any uploaded file, and starts with a dot so that no page can have this address
       respond /.health 200
+      # The Bible atlas has its own address now, see bible-atlas/. The query stays
+      @bible path /bible /bible/*
+      route @bible {
+        uri strip_prefix /bible
+        redir https://bible.home.vrtexe.com{uri} 302
+      }
       vars {
         site Pages
         who "Everybody at home and in the VPN can open them."
