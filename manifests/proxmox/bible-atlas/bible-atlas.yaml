@@ -1,0 +1,295 @@
+# The Bible atlas: a web page without a login, for everybody at home and in the VPN.
+# It shows the branch "live" of the private repository projects/bible-atlas in Forgejo. A push to that branch is
+# on the page about a minute later, without a change here. The README there describes how to publish and go back
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bible-atlas
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: SSHKey
+metadata:
+  name: forgejo-key
+  namespace: bible-atlas
+spec:
+  keyType: ed25519
+  comment: bible-atlas in the home cluster
+---
+# A rebuilt cluster makes a new key: add its publicKey to projects/bible-atlas in Forgejo as a deploy key without write access
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo-key
+  namespace: bible-atlas
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: forgejo-key
+    # With Owner, a key restored by hand would be replaced by a new one
+    creationPolicy: Orphan
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: SSHKey
+          name: forgejo-key
+---
+# Both are read only at the start. After a change: kubectl -n bible-atlas rollout restart deployment bible-atlas
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bible-atlas
+  namespace: bible-atlas
+data:
+  # The public key of Forgejo, SHA256:72aIv7z86pfL4XsHl25K0aXc0yemLEHX2rUR4LtG9Gs
+  known_hosts: |
+    git.home.vrtexe.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC3DXNZ9besmtAFYOMp6FgW74yJP5X1dnVUdYoy3vSWpXnwn1sKvpI8QQUNARxz9TnMf7SBbr1fVop5CnCJ4Mov6rb007bpuNc/9BkoaiFvEyJXKFtm11uIPep2/4ufagdk5jb9BvnJcPxOR/Q/mI7dj7aCL+Yn4DwKB7m9rersoLRdLR/ikcw2/EKDIkrFE4aSFnLhColynvRCmzsWHHfyfkBDQJBKeybylQ+pvEMfQQAsxII+XwIRHb4h2EUHGkveImBATpYt2OZZWI9tvd93g1u/LSiCc3tWPotYM8adblapi/LTzehHu76EZXxgD41CEvjdEmfhEKrp5YyEVSMhLdUpqvi3ZcVTQC/ku6pLC8Nv7UkIEuND86D1k/VWqPsnM08oKF+QnjMRRUC92BFUfvhxexpBgBvooB3R4RGNMMIYVkDWuu3S1sRiWcVfQ9sTlGypIc+i5fBv1rAJ2L+azMiL7m+VUSckvyx2hhMPldKla/luVRu1MeZbg7fMK83vxK4u3KB2PUHpzz3gq46sHR1oHZ3vCF47B9OwBg6hyLC/gVBTC9ES3M59ri1BU2kC8SMlNxPRzKtnKEcJA41Gtb3SbPrbx74f6KxKs7Eju4gpEukbEnsK85TzNQ+aw7IlNC+nDnJ/V0+lsT96HumxDQn0ijIrKDUh1Pexz6DUeQ==
+  Caddyfile: |
+    {
+      admin off
+      persist_config off
+      auto_https off
+    }
+    :8080 {
+      root /git/live
+      encode zstd gzip
+      header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        # The page has its own policy in index.html. This part works only as a header
+        Content-Security-Policy "frame-ancestors 'none'"
+      }
+      # Answers only when the files are there
+      @health {
+        path /.health
+        file /index.html
+      }
+      handle @health {
+        respond ok
+      }
+      # Everything else in the repository gets 404: .git, test, README.md, the build of the maps
+      @page {
+        path / /index.html /mk.html /en.html /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles
+        file {path} {path}/index.html
+      }
+      handle @page {
+        # The page asks for its files with ?v=<version>, so a changed file has a new address
+        @versioned query v=*
+        @other not query v=*
+        header @versioned Cache-Control "public, max-age=31536000, immutable"
+        header @other Cache-Control no-cache
+        file_server
+      }
+      handle {
+        respond 404
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bible-atlas
+  namespace: bible-atlas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bible-atlas
+  template:
+    metadata:
+      labels:
+        app: bible-atlas
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # The user of the git-sync image. SSH accepts only a user with an entry in /etc/passwd
+        runAsUser: 65533
+        runAsGroup: 65533
+        # Makes the SSH key readable
+        fsGroup: 65533
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        # Keeps /git/live on the newest commit. The link moves to a complete copy, so the page never shows half an update
+        - name: git-sync
+          image: registry.k8s.io/git-sync/git-sync:v4.8.1@sha256:6eabb33faf08810811756f364a8e2ec9a3a2622363352e469f7bef78cc2294f5
+          args:
+            # Through the gateway, because the network policy of Forgejo admits only Envoy
+            - --repo=git@git.home.vrtexe.com:projects/bible-atlas.git
+            - --ref=live
+            - --depth=1
+            - --submodules=off
+            # Not /git itself: it belongs to root, and git refuses a repository of another user
+            - --root=/git/repo
+            - --link=/git/live
+            - --period=60s
+            # The page stays up while Forgejo does not answer
+            - --max-failures=-1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 20Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: git
+              mountPath: /git
+            - name: ssh
+              mountPath: /etc/git-secret
+              readOnly: true
+            - name: git-tmp
+              mountPath: /tmp
+        - name: caddy
+          image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /.health
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 20Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: git
+              mountPath: /git
+              readOnly: true
+            # Caddy writes nothing there, but logs errors at the start when it cannot
+            - name: caddy-tmp
+              mountPath: /data
+      volumes:
+        # About 130 MB, for a moment 200 MB during an update. A changed map file adds its size until the next start
+        - name: git
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: ssh
+          projected:
+            defaultMode: 0400
+            sources:
+              - secret:
+                  name: forgejo-key
+                  items:
+                    - key: privateKey
+                      path: ssh
+              - configMap:
+                  name: bible-atlas
+                  items:
+                    - key: known_hosts
+                      path: known_hosts
+        - name: git-tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: config
+          configMap:
+            name: bible-atlas
+            items:
+              - key: Caddyfile
+                path: Caddyfile
+        - name: caddy-tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bible-atlas
+  namespace: bible-atlas
+spec:
+  selector:
+    app: bible-atlas
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bible-atlas
+  namespace: bible-atlas
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: envoy-gateway-system
+      sectionName: https-home
+  hostnames:
+    - bible.home.vrtexe.com
+  rules:
+    - backendRefs:
+        - name: bible-atlas
+          port: 80
+      # Envoy cuts a response after 15s by default, and with it a map file on a slow connection
+      timeouts:
+        request: 0s
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bible-atlas
+  namespace: bible-atlas
+spec:
+  endpointSelector:
+    matchLabels:
+      app: bible-atlas
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Kubelet probe
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Git over SSH. On port 22 the gateway offers only Forgejo
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
