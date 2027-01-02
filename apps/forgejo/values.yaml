@@ -68,6 +68,10 @@ gitea:
       DOMAIN: git.home.vrtexe.com
       ROOT_URL: https://git.home.vrtexe.com/
       SSH_DOMAIN: git.home.vrtexe.com
+    # The image registry shares the 10 GB volume with the repositories. Forgejo does not apply the limits to admins
+    packages:
+      LIMIT_TOTAL_OWNER_SIZE: 4 GiB
+      LIMIT_SIZE_CONTAINER: 256 MiB
     ui:
       DEFAULT_THEME: forgejo-github-auto
       THEMES: forgejo-auto,forgejo-light,forgejo-dark,forgejo-github-auto,forgejo-github-dark,forgejo-github-soft-dark,forgejo-github-light,gitea-github-auto,gitea-github-dark,gitea-github-soft-dark,gitea-github-light,catppuccin-mauve-auto,catppuccin-blue-auto,catppuccin-mocha-mauve,catppuccin-mocha-blue,catppuccin-mocha-lavender,catppuccin-macchiato-mauve,catppuccin-frappe-blue,catppuccin-latte-blue
