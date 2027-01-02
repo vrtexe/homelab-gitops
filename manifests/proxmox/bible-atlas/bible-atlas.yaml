@@ -111,6 +111,14 @@ data:
         header Cache-Control no-cache
         file_server
       }
+      # An address that does not exist opens the atlas. Only for pages: scripts and sw.js need the real 404
+      @lost {
+        header Accept *text/html*
+        not path /
+      }
+      handle @lost {
+        redir * / 302
+      }
       handle {
         respond 404
       }
