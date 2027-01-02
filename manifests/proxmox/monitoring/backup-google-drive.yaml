@@ -144,7 +144,6 @@ data:
       copy stalwart newest stalwart backup.tar.age
       copy keycloak postgres cnpg/pg-shared-2
       copy readeck newest readeck db.sqlite3.gz.age
-      copy receipt-wrangler newest receipt-wrangler db.sqlite3.gz.age
       copy actual-budget newest actual-budget files.tar.gz.age
       copy changedetection newest changedetection files.tar.gz.age
       copy vaultwarden newest vaultwarden db.sqlite3.gz.age
