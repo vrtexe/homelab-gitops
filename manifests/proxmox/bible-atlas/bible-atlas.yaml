@@ -36,6 +36,24 @@ spec:
           kind: SSHKey
           name: forgejo-key
 ---
+# One map file that is too large for Git. Copy it in with a temporary pod as <name>-<date>.pmtiles.part,
+# compare sha256sum, and only then remove .part: browsers keep for a year what they get at /maps/
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bible-atlas-maps
+  namespace: bible-atlas
+  annotations:
+    # The application has pruning
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-lvm-retain
+  resources:
+    requests:
+      storage: 2Gi
+---
 # Both are read only at the start. After a change: kubectl -n bible-atlas rollout restart deployment bible-atlas
 apiVersion: v1
 kind: ConfigMap
@@ -70,6 +88,19 @@ data:
       handle @health {
         respond ok
       }
+      # The volume. A new map gets a new date in its name, so browsers may keep the file
+      @maps {
+        path /maps/*.pmtiles
+        file {
+          root /srv
+        }
+      }
+      handle @maps {
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server {
+          root /srv
+        }
+      }
       # Everything else in the repository gets 404: .git, test, README.md, the build of the maps
       @page {
         path / /index.html /mk.html /en.html /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles
@@ -95,6 +126,8 @@ metadata:
   namespace: bible-atlas
 spec:
   replicas: 1
+  # No Recreate for the ReadWriteOnce volume: Caddy only reads it, and with one worker node
+  # the old and the new pod can both have it. So the page stays up during an update
   selector:
     matchLabels:
       app: bible-atlas
@@ -110,8 +143,9 @@ spec:
         # The user of the git-sync image. SSH accepts only a user with an entry in /etc/passwd
         runAsUser: 65533
         runAsGroup: 65533
-        # Makes the SSH key readable
+        # Makes the SSH key readable and the volume writable for the pod that copies the map
         fsGroup: 65533
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -177,6 +211,9 @@ spec:
             - name: git
               mountPath: /git
               readOnly: true
+            - name: maps
+              mountPath: /srv/maps
+              readOnly: true
             # Caddy writes nothing there, but logs errors at the start when it cannot
             - name: caddy-tmp
               mountPath: /data
@@ -208,6 +245,9 @@ spec:
             items:
               - key: Caddyfile
                 path: Caddyfile
+        - name: maps
+          persistentVolumeClaim:
+            claimName: bible-atlas-maps
         - name: caddy-tmp
           emptyDir:
             sizeLimit: 16Mi
