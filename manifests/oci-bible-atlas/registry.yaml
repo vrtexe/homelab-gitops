@@ -1,0 +1,183 @@
+# The images of the Bible atlas for this cluster, because Forgejo runs at home and is private. Not public: the workflow
+# at home pushes through the frp tunnel (manifests/proxmox/frp), and the nodes pull from the NodePort on 127.0.0.1,
+# the only address that containerd uses without TLS. The firewall of Oracle blocks the port from outside.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bible-atlas
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Lets the home cluster write the login, see manifests/oci/eso-push-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eso-push
+  namespace: bible-atlas
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["registry-login"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eso-push
+  namespace: bible-atlas
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eso-push
+subjects:
+  - kind: ServiceAccount
+    name: eso-push
+    namespace: kube-system
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: registry
+  namespace: bible-atlas
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      # The storage class does not enforce it, see the readiness probe
+      storage: 3Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: bible-atlas
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: registry
+  template:
+    metadata:
+      labels:
+        app: registry
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The node with the larger disk
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: registry
+          image: docker.io/library/registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+          env:
+            # Nobody can read or write without the password
+            - name: REGISTRY_AUTH
+              value: htpasswd
+            - name: REGISTRY_AUTH_HTPASSWD_REALM
+              value: registry
+            - name: REGISTRY_AUTH_HTPASSWD_PATH
+              value: /login/htpasswd
+            - name: REGISTRY_LOG_LEVEL
+              value: info
+            - name: OTEL_TRACES_EXPORTER
+              value: none
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          # Above 3 GB the registry takes no more images, so it cannot fill the disk of the node. The page does not
+          # need it then: the nodes keep the image that runs
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - wget -q -O /dev/null http://127.0.0.1:5000/ && [ "$(du -sk /var/lib/registry | cut -f1)" -lt 3000000 ]
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/registry
+            - name: login
+              mountPath: /login
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: registry
+        - name: login
+          secret:
+            secretName: registry-login
+            items:
+              - key: htpasswd
+                path: htpasswd
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: bible-atlas
+spec:
+  type: NodePort
+  selector:
+    app: registry
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http
+      nodePort: 30500
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: registry
+  namespace: bible-atlas
+spec:
+  endpointSelector:
+    matchLabels:
+      app: registry
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frps
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+    # containerd on both nodes
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+  # It starts no connections
+  egress:
+    - {}

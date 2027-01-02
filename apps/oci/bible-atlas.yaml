@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: oci-bible-atlas
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vrtexe/homelab-gitops.git
+    targetRevision: HEAD
+    path: manifests/oci-bible-atlas
+  destination:
+    server: https://92.5.182.161:6443
+    namespace: bible-atlas
+  syncPolicy:
+    # Nothing here is lost when it is deleted: the workflow of the atlas can fill the registry again
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
