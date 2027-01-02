@@ -52,7 +52,7 @@ data:
     localIP = "stalwart-web.mail.svc"
     localPort = 8080
 
-    # manifests/oci-bible-atlas/registry.yaml. The limit gives its size check time to stop an endless upload
+    # manifests/oci-bible-atlas/templates/registry.yaml. The limit gives its size check time to stop an endless upload
     [[proxies]]
     name = "bible-atlas-registry"
     type = "stcp"

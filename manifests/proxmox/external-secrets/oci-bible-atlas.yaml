@@ -1,4 +1,4 @@
-# The login of the registry on Oracle, manifests/oci-bible-atlas/registry.yaml. In the namespace of Forgejo, because the
+# The login of the registry on Oracle, manifests/oci-bible-atlas/templates/registry.yaml. In the namespace of Forgejo, because the
 # Job in manifests/proxmox/forgejo-runner/organisation.yaml hands the password to the workflows
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore

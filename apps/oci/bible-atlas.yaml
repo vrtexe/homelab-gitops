@@ -7,10 +7,18 @@ metadata:
     argocd.argoproj.io/compare-options: ServerSideDiff=true
 spec:
   project: default
-  source:
-    repoURL: https://github.com/vrtexe/homelab-gitops.git
-    targetRevision: HEAD
-    path: manifests/oci-bible-atlas
+  sources:
+    - repoURL: https://github.com/vrtexe/homelab-gitops.git
+      targetRevision: HEAD
+      path: manifests/oci-bible-atlas
+      helm:
+        valueFiles:
+          - $deploy/digest.yaml
+    # Only the digest of the released image. The workflow of the atlas writes it. The chart accepts nothing else, so the
+    # atlas cannot change or add anything in the cluster. The key for it is in manifests/proxmox/forgejo-runner/argocd.yaml
+    - repoURL: git@git.home.vrtexe.com:projects/bible-atlas.git
+      targetRevision: deploy
+      ref: deploy
   destination:
     server: https://92.5.182.161:6443
     namespace: bible-atlas

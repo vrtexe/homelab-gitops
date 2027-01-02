@@ -1,0 +1,5 @@
+# A chart only so that the repository of the atlas can name the image: its branch "deploy" holds one file with the
+# digest, and values.schema.json refuses everything else in it. See apps/oci/bible-atlas.yaml
+apiVersion: v2
+name: bible-atlas
+version: 0.0.0

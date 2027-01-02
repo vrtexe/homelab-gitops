@@ -1,5 +1,5 @@
 # The public copy of the Bible atlas. The repository projects/bible-atlas in Forgejo builds the image with the page and
-# the web server. To publish a newer state, put the digest of its image here: the workflow prints it in its last step.
+# the web server. A push to its branch "live" releases it: the workflow writes the digest to the branch "deploy".
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,7 +36,7 @@ spec:
       containers:
         - name: caddy
           # The registry in registry.yaml, which every node reaches on its own port 30500
-          image: 127.0.0.1:30500/bible-atlas@sha256:4139d3e9fe56cd1f0d972c78abbf28a10eb9ff55dee89923db96863896c45683
+          image: 127.0.0.1:30500/bible-atlas@{{ .Values.digest }}
           ports:
             - name: http
               containerPort: 8080
