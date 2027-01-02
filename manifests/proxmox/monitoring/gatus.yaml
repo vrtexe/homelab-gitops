@@ -125,6 +125,14 @@ data:
         conditions:
           - "[STATUS] == 200"
         alerts: *alerts
+      - name: actual-budget
+        group: home
+        url: https://budget.home.vrtexe.com/health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].status == UP"
+        alerts: *alerts
       - name: receipt-wrangler
         group: home
         url: https://receipts.home.vrtexe.com/api/featureConfig
@@ -250,6 +258,13 @@ data:
         client: *no-redirect
         conditions:
           - "[STATUS] == 401"
+        alerts: *login-alert
+      - name: login-actual-budget
+        group: home
+        url: https://budget.home.vrtexe.com/openid/callback
+        interval: 2m
+        client: *no-redirect
+        conditions: *login
         alerts: *login-alert
       # The web page of the mail server comes from OCI through the tunnel
       - name: mail
@@ -718,6 +733,11 @@ data:
         heartbeat: *heartbeat
         alerts: *backup-alerts
       - name: readeck
+        group: backups
+        token: ${BACKUP_CHECK_TOKEN}
+        heartbeat: *heartbeat
+        alerts: *backup-alerts
+      - name: actual-budget
         group: backups
         token: ${BACKUP_CHECK_TOKEN}
         heartbeat: *heartbeat

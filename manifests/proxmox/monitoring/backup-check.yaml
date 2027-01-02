@@ -127,6 +127,7 @@ spec:
                   check google-drive google-drive 24h30m index.txt
                   check readeck readeck 26h db.sqlite3.gz.age
                   check receipt-wrangler receipt-wrangler 26h db.sqlite3.gz.age
+                  check actual-budget actual-budget 26h files.tar.gz.age
                   check changedetection changedetection 26h files.tar.gz.age
                   check vaultwarden vaultwarden 26h db.sqlite3.gz.age
                   check miniflux miniflux 26h db.dump.age
