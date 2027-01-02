@@ -84,6 +84,20 @@ data:
     # The login of the registry on Oracle, see manifests/proxmox/external-secrets/oci-bible-atlas.yaml
     own $secrets/ORACLE_REGISTRY_PASSWORD "data = \"{\\\"data\\\": \\\"$ORACLE_REGISTRY_PASSWORD\\\"}\"" -X PUT
     echo "registry on Oracle: done"
+
+    # Argo CD reads the repository of the atlas with this key and cannot write, see argocd.yaml
+    keys=repos/projects/bible-atlas/keys
+    key=$(echo "$ARGOCD_KEY" | cut -d' ' -f1,2)
+    key_list=$(own $keys "")
+    if echo "$key_list" | grep -qF "$key"; then
+      echo "key of Argo CD: exists"
+    else
+      # A rebuilt cluster has a new key
+      old=$(echo "$key_list" | grep -o '{"id":[0-9]*,[^{}]*"title":"argocd"' | cut -d: -f2 | cut -d, -f1)
+      [ -z "$old" ] || own $keys/$old "" -X DELETE
+      own $keys "data = \"{\\\"title\\\": \\\"argocd\\\", \\\"read_only\\\": true, \\\"key\\\": \\\"$key\\\"}\"" >/dev/null
+      echo "key of Argo CD: done"
+    fi
 ---
 apiVersion: batch/v1
 kind: Job
@@ -138,6 +152,11 @@ spec:
                 secretKeyRef:
                   name: oci-registry
                   key: password
+            - name: ARGOCD_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: argocd-key
+                  key: publicKey
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
