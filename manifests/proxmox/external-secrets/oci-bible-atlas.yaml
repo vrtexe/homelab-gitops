@@ -43,7 +43,7 @@ spec:
       data:
         password: "{{ .password }}"
         # For the registry
-        htpasswd: '{{ htpasswd "atlas" .password }}'
+        htpasswd: '{{ htpasswd "atlas" .password "bcrypt" }}'
         # For the nodes
         .dockerconfigjson: '{"auths":{"127.0.0.1:30500":{"auth":"{{ printf "atlas:%s" .password | b64enc }}"}}}'
   dataFrom:
