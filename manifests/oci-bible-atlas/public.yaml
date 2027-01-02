@@ -33,13 +33,13 @@ spec:
     type: Local
     local:
       rules:
-        # For each visitor. A map needs many small requests, so this stops only programs
+        # For each address. A first visit takes about 190 requests, and a mobile network or a school can share one address
         - clientSelectors:
             - sourceCIDR:
                 type: Distinct
                 value: 0.0.0.0/0
           limit:
-            requests: 2000
+            requests: 20000
             unit: Minute
 ---
 apiVersion: externaldns.k8s.io/v1alpha1
