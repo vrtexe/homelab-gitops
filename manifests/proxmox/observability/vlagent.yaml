@@ -70,7 +70,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: vlagent
-          image: docker.io/victoriametrics/vlagent:v1.56.0
+          image: docker.io/victoriametrics/vlagent:v1.57.0
           args:
             - -remoteWrite.url=http://victoria-logs.observability.svc:9428/insert/native
             - -remoteWrite.maxDiskUsagePerURL=600MiB
