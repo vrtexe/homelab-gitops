@@ -46,9 +46,10 @@ spec:
     - budget.home.vrtexe.com
   rules:
     - matches:
+        # Actual does not tell small letters from capitals
         - path:
-            type: PathPrefix
-            value: /openid
+            type: RegularExpression
+            value: (?i)/openid/.*
       backendRefs:
         - name: actual-budget
           port: 80
