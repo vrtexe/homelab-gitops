@@ -103,12 +103,13 @@ data:
       }
       # Everything else in the repository gets 404: .git, test, README.md, the build of the maps
       @page {
-        path / /index.html /mk.html /en.html /sw.js /files.json /manifest.webmanifest /icons/* /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles
+        path / /index.html /mk.html /en.html /sw.js /files.json /manifest.webmanifest /icons/* /data-*.js /css/* /js/* /scenes/* /vendor/* /tiles/*.pmtiles /LICENSE /LICENSE-texts
         file {path} {path}/index.html
       }
       handle @page {
         # Browsers ask for every file anew. sw.js saves the page and loads only what changed in files.json
         header Cache-Control no-cache
+        header /LICENSE* Content-Type "text/plain; charset=utf-8"
         file_server
       }
       # An address that does not exist opens the atlas. Only for pages: scripts and sw.js need the real 404
