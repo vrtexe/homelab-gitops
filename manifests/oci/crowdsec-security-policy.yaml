@@ -21,6 +21,10 @@ spec:
       kind: Gateway
       name: public-gateway
       sectionName: https-auth
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public-gateway
+      sectionName: https-bible
   extAuth:
     failOpen: true
     # The default of 10 s is how long a request hangs when the bouncer restarts

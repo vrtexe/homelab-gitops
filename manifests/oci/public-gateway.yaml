@@ -131,3 +131,15 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+    - name: https-bible
+      protocol: HTTPS
+      port: 443
+      hostname: bible.cloud.vrtexe.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: bible-tls
+      allowedRoutes:
+        namespaces:
+          from: All
