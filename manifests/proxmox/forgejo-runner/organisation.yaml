@@ -1,5 +1,5 @@
 # Creates the private organisation "projects" in Forgejo. Only its repositories can use the runner.
-# Its owner is a user without admin rights, whose only task is to register runners for it.
+# Its owner is a user without admin rights, whose only tasks are to register runners and to store images for it.
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: Password
 metadata:
@@ -54,6 +54,33 @@ data:
     # In case the Secret was generated again
     request password -X PATCH "$admin/forgejo-runner" -d "{\"password\": \"$RUNNER_PASSWORD\", \"must_change_password\": false}"
     request organisation "$admin/forgejo-runner/orgs" -d '{"username": "projects", "visibility": "private"}'
+
+    # The workflows store images with a token of this user that can read and write packages and nothing else, because
+    # their automatic token may not. Forgejo hands it to them as the secret REGISTRY_TOKEN.
+    # As the user forgejo-runner. Arguments: path, line for the configuration of curl, options. Prints the answer
+    own() {
+      path=$1 line=$2; shift 2
+      printf 'user = "forgejo-runner:%s"\n%s\n' "$RUNNER_PASSWORD" "$line" |
+        curl -fsS --max-time 60 -K - -H 'Content-Type: application/json' "$@" "$FORGEJO_URL/api/v1/$path"
+    }
+    tokens=users/forgejo-runner/tokens
+    secrets=orgs/projects/actions/secrets
+    # On their own lines, so that a failed request ends the run and does not count as missing
+    token_list=$(own $tokens "")
+    secret_list=$(own $secrets "")
+    has_token=$(echo "$token_list" | grep -c '"name":"registry"' || true)
+    has_secret=$(echo "$secret_list" | grep -c '"name":"REGISTRY_TOKEN"' || true)
+    if [ "$has_token$has_secret" = 11 ]; then
+      echo "registry token: exists"
+    else
+      # The secret goes first and comes last, so the next run repairs one that stopped in between
+      [ "$has_secret" = 0 ] || own $secrets/REGISTRY_TOKEN "" -X DELETE
+      [ "$has_token" = 0 ] || own $tokens/registry "" -X DELETE
+      answer=$(own $tokens 'data = "{\"name\": \"registry\", \"scopes\": [\"write:package\"]}"')
+      token=${answer#*'"sha1":"'}
+      own $secrets/REGISTRY_TOKEN "data = \"{\\\"data\\\": \\\"${token%%'"'*}\\\"}\"" -X PUT
+      echo "registry token: done"
+    fi
 ---
 apiVersion: batch/v1
 kind: Job
