@@ -53,10 +53,15 @@ spec:
                   [ "$(sqlite3 forgejo.db 'SELECT count(*) FROM user')" -gt 0 ]
                   # repo-archive is not in the backup, and Forgejo answers 500 for an archive it has only in the database
                   sqlite3 forgejo.db 'DELETE FROM repo_archiver'
+                  # The same for packages, which the workflows can build again. With the records but without the files,
+                  # Forgejo would say that it has a layer, and nobody would upload it again
+                  for table in package package_version package_file package_blob package_blob_upload package_property; do
+                    sqlite3 forgejo.db "DELETE FROM $table"
+                  done
                   gzip -c forgejo.db | ./age -r "$AGE_RECIPIENT" -o /backup/forgejo.db.gz.age
                   tar -cz -C /data \
                     --exclude './forgejo.db*' --exclude ./lost+found --exclude ./tmp \
-                    --exclude ./queues --exclude ./indexers --exclude ./repo-archive . |
+                    --exclude ./queues --exclude ./indexers --exclude ./repo-archive --exclude ./packages . |
                     ./age -r "$AGE_RECIPIENT" -o /backup/files.tar.gz.age
               env:
                 - name: AGE_VERSION
