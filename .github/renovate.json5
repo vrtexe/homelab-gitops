@@ -79,6 +79,9 @@
     // This repository itself, and the apiVersion fields of built-in kinds
     { matchDatasources: ["git-tags", "kubernetes-api"], enabled: false },
 
+    // Only the nodes of the Oracle cluster reach this registry
+    { matchDepNames: ["127.0.0.1:30500/bible-atlas"], enabled: false },
+
     // GHCR, Quay and code.forgejo.org give no release dates. These sources publish the same versions with dates.
     { matchDepNames: ["ghcr.io/twin/gatus"], overridePackageName: "twinproduction/gatus" },
     { matchDepNames: ["ghcr.io/tailscale/tailscale"], overridePackageName: "tailscale/tailscale" },
