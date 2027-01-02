@@ -202,6 +202,7 @@
         "docker.io/vaultwarden/server",
         "docker.io/miniflux/miniflux",
         "ghcr.io/paperless-ngx/paperless-ngx",
+        "docker.io/actualbudget/actual-server",
         "docker.io/noah231515/receipt-wrangler",
         "ghcr.io/stalwartlabs/stalwart",
         "code.forgejo.org/forgejo-helm/forgejo",
