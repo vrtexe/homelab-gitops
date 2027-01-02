@@ -14,6 +14,8 @@ txtOwnerId: talos-oci
 
 extraArgs:
   - --txt-prefix=externaldns-%{record_type}.
+  # The * of a wildcard record is not allowed inside the name of its registry record
+  - --txt-wildcard-replacement=wildcard
   - --gateway-namespace=envoy-gateway-system
 
 resources:
