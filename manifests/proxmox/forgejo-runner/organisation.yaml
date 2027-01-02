@@ -81,6 +81,9 @@ data:
       own $secrets/REGISTRY_TOKEN "data = \"{\\\"data\\\": \\\"${token%%'"'*}\\\"}\"" -X PUT
       echo "registry token: done"
     fi
+    # The login of the registry on Oracle, see manifests/proxmox/external-secrets/oci-bible-atlas.yaml
+    own $secrets/ORACLE_REGISTRY_PASSWORD "data = \"{\\\"data\\\": \\\"$ORACLE_REGISTRY_PASSWORD\\\"}\"" -X PUT
+    echo "registry on Oracle: done"
 ---
 apiVersion: batch/v1
 kind: Job
@@ -129,6 +132,11 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: forgejo-runner
+                  key: password
+            - name: ORACLE_REGISTRY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: oci-registry
                   key: password
           securityContext:
             allowPrivilegeEscalation: false

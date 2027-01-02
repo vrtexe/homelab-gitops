@@ -330,6 +330,15 @@ spec:
         - ports:
             - port: "8443"
               protocol: TCP
+    # The image registry on Oracle, and nothing else that comes through the tunnel
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: frp
+            app: frpc
+      toPorts:
+        - ports:
+            - port: "7502"
+              protocol: TCP
     # Public servers for actions, providers and schemas, but nothing at home
     - toCIDRSet:
         - cidr: 0.0.0.0/0
