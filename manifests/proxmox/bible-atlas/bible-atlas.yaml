@@ -171,7 +171,8 @@ spec:
               cpu: 5m
               memory: 20Mi
             limits:
-              memory: 128Mi
+              # Git packs the map files again after an update, which took 255 MB in a test
+              memory: 384Mi
           volumeMounts:
             - name: git
               mountPath: /git
