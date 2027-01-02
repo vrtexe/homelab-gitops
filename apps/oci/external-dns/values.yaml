@@ -1,5 +1,5 @@
+# One wildcard record leads to the public gateway, see manifests/oci/public-gateway.yaml
 sources:
-  - gateway-httproute
   - crd
 
 domainFilters:
@@ -16,7 +16,6 @@ extraArgs:
   - --txt-prefix=externaldns-%{record_type}.
   # The * of a wildcard record is not allowed inside the name of its registry record
   - --txt-wildcard-replacement=wildcard
-  - --gateway-namespace=envoy-gateway-system
 
 resources:
   requests:

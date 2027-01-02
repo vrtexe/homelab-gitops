@@ -61,7 +61,6 @@ metadata:
   namespace: envoy-gateway-system
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    external-dns.kubernetes.io/target: "92.5.182.161"
 spec:
   gatewayClassName: eg
   listeners:

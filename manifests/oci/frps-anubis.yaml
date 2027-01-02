@@ -307,19 +307,6 @@ spec:
         - name: anubis
           port: 8923
 ---
-apiVersion: externaldns.k8s.io/v1alpha1
-kind: DNSEndpoint
-metadata:
-  name: demo-cloud-vrtexe-com
-  namespace: frp
-spec:
-  endpoints:
-    - dnsName: demo.cloud.vrtexe.com
-      recordTTL: 3600
-      recordType: A
-      targets:
-        - 92.5.182.161
----
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -354,19 +341,6 @@ spec:
       name: share-public
   circuitBreaker:
     maxConnections: 100
----
-apiVersion: externaldns.k8s.io/v1alpha1
-kind: DNSEndpoint
-metadata:
-  name: share-cloud-vrtexe-com
-  namespace: frp
-spec:
-  endpoints:
-    - dnsName: share.cloud.vrtexe.com
-      recordTTL: 3600
-      recordType: A
-      targets:
-        - 92.5.182.161
 ---
 # Share links of Paperless and nothing else of it. manifests/proxmox/paperless/share-links.yaml checks the address again
 apiVersion: gateway.networking.k8s.io/v1
@@ -452,16 +426,3 @@ spec:
   # Requests that never end stay here and do not use up the connections
   requestBuffer:
     limit: 1Ki
----
-apiVersion: externaldns.k8s.io/v1alpha1
-kind: DNSEndpoint
-metadata:
-  name: docs-cloud-vrtexe-com
-  namespace: frp
-spec:
-  endpoints:
-    - dnsName: docs.cloud.vrtexe.com
-      recordTTL: 3600
-      recordType: A
-      targets:
-        - 92.5.182.161
