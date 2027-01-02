@@ -317,6 +317,15 @@ data:
           - "[STATUS] == 404"
           - "[BODY] == Please use the complete link."
         alerts: *alerts
+      - name: bible
+        group: cloud
+        url: https://bible.cloud.vrtexe.com/.health
+        interval: 2m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY] == ok"
+          - "[CERTIFICATE_EXPIRATION] > 240h"
+        alerts: *alerts
       # A wrong link of the right length goes all the way to Paperless
       - name: docs
         group: cloud
