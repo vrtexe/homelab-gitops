@@ -1,0 +1,79 @@
+# The login of the registry on Oracle, manifests/oci-bible-atlas/registry.yaml. In the namespace of Forgejo, because the
+# Job in manifests/proxmox/forgejo-runner/organisation.yaml hands the password to the workflows
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: oci-bible-atlas
+spec:
+  conditions:
+    - namespaces:
+        - forgejo
+  provider:
+    kubernetes:
+      remoteNamespace: bible-atlas
+      authRef:
+        name: oci-push-kubeconfig
+        namespace: external-secrets
+        key: kubeconfig
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: oci-registry
+  namespace: forgejo
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-registry
+  namespace: forgejo
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    name: oci-registry
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        password: "{{ .password }}"
+        # For the registry
+        htpasswd: '{{ htpasswd "atlas" .password }}'
+        # For the nodes
+        .dockerconfigjson: '{"auths":{"127.0.0.1:30500":{"auth":"{{ printf "atlas:%s" .password | b64enc }}"}}}'
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: oci-registry
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oci-registry
+  namespace: forgejo
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: oci-bible-atlas
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-registry
+  data:
+    - match:
+        remoteRef:
+          remoteKey: registry-login
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          targetMergePolicy: Ignore
