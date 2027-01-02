@@ -79,6 +79,15 @@ data:
     secretKey = "{{ .Envs.FRP_TOKEN }}"
     bindAddr = "0.0.0.0"
     bindPort = 7501
+
+    # oracle-registry.yaml
+    [[visitors]]
+    name = "bible-atlas-registry-visitor"
+    type = "stcp"
+    serverName = "bible-atlas-registry"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    bindAddr = "0.0.0.0"
+    bindPort = 7502
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -123,6 +132,9 @@ spec:
               protocol: TCP
             - name: stalwart-web
               containerPort: 7501
+              protocol: TCP
+            - name: registry
+              containerPort: 7502
               protocol: TCP
           volumeMounts:
             - name: config

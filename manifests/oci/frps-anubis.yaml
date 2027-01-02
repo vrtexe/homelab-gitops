@@ -51,6 +51,15 @@ data:
     secretKey = "{{ .Envs.FRP_TOKEN }}"
     localIP = "stalwart-web.mail.svc"
     localPort = 8080
+
+    # manifests/oci-bible-atlas/registry.yaml. The limit gives its size check time to stop an endless upload
+    [[proxies]]
+    name = "bible-atlas-registry"
+    type = "stcp"
+    secretKey = "{{ .Envs.FRP_TOKEN }}"
+    localIP = "registry.bible-atlas.svc"
+    localPort = 5000
+    transport.bandwidthLimit = "20MB"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -117,7 +126,7 @@ spec:
               memory: 32Mi
             limits:
               memory: 256Mi
-        # Offers its own web page and the one of Stalwart to the frpc at home, through the tunnel
+        # Offers its own web page, the one of Stalwart and the registry of the Bible atlas to the frpc at home, through the tunnel
         - name: dashboard
           image: ghcr.io/fatedier/frpc:v0.72.1
           args: ["-c", "/etc/frp/dashboard.toml"]

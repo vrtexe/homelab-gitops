@@ -66,6 +66,15 @@ spec:
               protocol: TCP
             - port: "7501"
               protocol: TCP
+    # oracle-registry.yaml
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo-runner
+            app: forgejo-runner
+      toPorts:
+        - ports:
+            - port: "7502"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:

@@ -1,0 +1,15 @@
+# The image registry on Oracle (manifests/oci-bible-atlas/registry.yaml), for the workflows in Forgejo only:
+# the policy frpc-ingress in frp-login.yaml lets nobody else in
+apiVersion: v1
+kind: Service
+metadata:
+  name: oracle-registry
+  namespace: frp
+spec:
+  selector:
+    app: frpc
+  ports:
+    - name: http
+      port: 5000
+      targetPort: registry
+      protocol: TCP
