@@ -162,6 +162,7 @@
         "data.forgejo.org/forgejo/runner",
         "ghcr.io/opentofu/opentofu",
         "ghcr.io/yannh/kubeconform",
+        "gcr.io/go-containerregistry/crane",
         "ghcr.io/cloudnative-pg/postgresql",
       ],
       minimumReleaseAgeBehaviour: "timestamp-optional",

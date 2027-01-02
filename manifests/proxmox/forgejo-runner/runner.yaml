@@ -113,7 +113,7 @@ data:
     EOF
     mkdir /runner/bin
     ln -s /opt/runner/bin/forgejo-runner /opt/tofu/usr/local/bin/tofu /opt/helm/usr/bin/helm \
-      /opt/kubeconform/kubeconform /opt/trivy/usr/local/bin/trivy /runner/bin/
+      /opt/kubeconform/kubeconform /opt/trivy/usr/local/bin/trivy /opt/crane/ko-app/crane /runner/bin/
   # Some programs fail for a user without a name
   passwd: |
     root:x:0:0:root:/root:/bin/bash
@@ -243,6 +243,9 @@ spec:
                 - name: trivy
                   mountPath: /opt/trivy
                   readOnly: true
+                - name: crane
+                  mountPath: /opt/crane
+                  readOnly: true
           volumes:
             - name: config
               configMap:
@@ -271,6 +274,9 @@ spec:
             - name: trivy
               image:
                 reference: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+            - name: crane
+              image:
+                reference: gcr.io/go-containerregistry/crane:v0.22.1@sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1
 ---
 # Leads the usual address of Forgejo to the listener https-git in manifests/proxmox/gateway/internal-gateway.yaml.
 # The address is fixed, because the pod above names it
