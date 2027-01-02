@@ -143,3 +143,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+---
+# Every name under cloud.vrtexe.com without a record of its own leads to the gateway
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: wildcard-cloud-vrtexe-com
+  namespace: envoy-gateway-system
+spec:
+  endpoints:
+    - dnsName: "*.cloud.vrtexe.com"
+      recordTTL: 3600
+      recordType: A
+      targets:
+        - 92.5.182.161
