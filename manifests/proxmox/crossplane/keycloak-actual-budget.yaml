@@ -1,0 +1,46 @@
+apiVersion: openidclient.keycloak.crossplane.io/v1alpha3
+kind: Client
+metadata:
+  name: actual-budget
+spec:
+  forProvider:
+    clientId: actual-budget
+    name: Actual Budget
+    realmIdRef:
+      name: homelab
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: true
+    pkceCodeChallengeMethod: S256
+    # Only the login is needed, so the tokens must not carry the realm-admin role
+    fullScopeAllowed: false
+    # Generated in manifests/proxmox/actual-budget/actual-budget-login.yaml
+    clientSecretSecretRef:
+      name: actual-budget-oidc
+      namespace: actual-budget
+      key: client-secret
+    validRedirectUris:
+      # The gateway, then Actual Budget itself
+      - https://budget.home.vrtexe.com/openid/gateway
+      - https://budget.home.vrtexe.com/openid/callback
+  providerConfigRef:
+    name: default
+---
+apiVersion: openidgroup.keycloak.crossplane.io/v1alpha1
+kind: GroupMembershipProtocolMapper
+metadata:
+  name: actual-budget-groups
+spec:
+  forProvider:
+    name: groups
+    claimName: groups
+    # With short names, a group /other/admins would open Actual Budget too
+    fullPath: true
+    addToIdToken: true
+    addToAccessToken: false
+    addToUserinfo: false
+    realmIdRef:
+      name: homelab
+    clientIdRef:
+      name: actual-budget
+  providerConfigRef:
+    name: default
